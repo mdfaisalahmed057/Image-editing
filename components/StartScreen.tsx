@@ -1,265 +1,354 @@
-
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
-*/
-
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import Header from './Header';
 import { UploadIcon } from './icons';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+// Register ScrollTrigger plugin
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 interface StartScreenProps {
   onFileSelect: (files: FileList | null) => void;
 }
 
 const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
+  const [sliderPos, setSliderPos] = useState(50);
+  const isDragging = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const socialCardsRef = useRef<HTMLDivElement>(null);
+  const pricingRef = useRef<HTMLDivElement>(null);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onFileSelect(e.target.files);
   };
 
+  const handleMove = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!isDragging.current || !containerRef.current) return;
+    
+    const rect = containerRef.current.getBoundingClientRect();
+    const x = 'touches' in e ? (e as React.TouchEvent).touches[0].clientX : (e as React.MouseEvent).clientX;
+    const position = ((x - rect.left) / rect.width) * 100;
+    
+    setSliderPos(Math.min(Math.max(position, 0), 100));
+  };
+
+  useEffect(() => {
+    const handleUp = () => (isDragging.current = false);
+    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('touchend', handleUp);
+    return () => {
+      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('touchend', handleUp);
+    };
+  }, []);
+
+  // Animations
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      // Social Cards Animation
+      const cards = Array.from(socialCardsRef.current?.children || []);
+      if (cards.length > 0) {
+        gsap.fromTo(cards, 
+          { y: 350, opacity: 0, scale: 0.85 },
+          {
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            stagger: 0.1,
+            duration: 1.5,
+            ease: "expo.out",
+            scrollTrigger: {
+              trigger: socialCardsRef.current,
+              start: "top 95%",
+              toggleActions: "play none none reverse",
+            }
+          }
+        );
+      }
+
+      // Pricing Section Animation
+      if (pricingRef.current) {
+        gsap.from(pricingRef.current.querySelectorAll('.pricing-card'), {
+          y: 100,
+          opacity: 0,
+          stagger: 0.15,
+          duration: 1,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: pricingRef.current,
+            start: "top 80%",
+          }
+        });
+      }
+    });
+
+    return () => ctx.revert();
+  }, []);
+
   const socialImages = [
-    "https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=1976&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=1974&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=1974&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1534030347209-467a5b0ad3e6?q=80&w=1974&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1552374196-c4e7ffc6e126?q=80&w=1974&auto=format&fit=crop"
+    "https://cdn.prod.website-files.com/67b5a02dc5d338960b17a7e9/6830302dadd0727e6ac034dd_ln-social-img-6.webp",
+    "https://images.unsplash.com/photo-1550147760-44c9f285473f?w=800&q=80",
+    "https://cdn.prod.website-files.com/67b5a02dc5d338960b17a7e9/68d3ba8449f0506fbaad037b_Lano-5-on-track-p-800.webp",
+    "https://images.unsplash.com/photo-1582234033215-690227187c34?w=800&q=80",
+    "https://images.unsplash.com/photo-1547996160-81dfa63595dd?w=800&q=80"
   ];
 
-  const partnerLogos = [
-    "Google", "Ralph Lauren", "Android", "Monster Energy", "Logitech", "Uber", "Quadrant", "Bell Helmets", "Tumi", "Dell Technologies"
+  const pricingPlans = [
+    { name: "Starter", price: "0", features: ["10 AI Renders / mo", "Basic Editing Tools", "Community Presets", "Standard Export"] },
+    { name: "Creator", price: "29", features: ["Unlimited AI Renders", "Advanced Neural Lab", "Custom Preset Engine", "4K High-Res Export", "Priority Support"], highlighted: true },
+    { name: "Studio", price: "99", features: ["Team Collaboration", "API Integration", "Dedicated Support", "Commercial Licensing", "White-label Sharing"] }
   ];
 
   return (
-    <div className="scroll-container bg-[#080808]">
-      {/* SECTION 1: THE HERO (Portrait + Topography + Background Text) */}
-      <section className="scroll-section flex flex-col items-center justify-center overflow-hidden bg-[#0a0a0a] bg-topo">
-        {/* Background Text Layer */}
-        <div className="absolute inset-0 flex items-center justify-center z-0 pointer-events-none">
-          <h1 className="text-[25vw] font-[1000] tracking-tighter uppercase italic stroke-text-heavy opacity-20 select-none">
-            PIXSHOP
-          </h1>
-        </div>
+    <div className="scroll-container bg-dark text-white font-sans selection:bg-accent selection:text-black">
+      <Header onHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
 
-        {/* Floating Topography Accents */}
-        <div className="absolute top-[10%] left-[5%] opacity-30 animate-pulse">
-           <svg width="200" height="150" viewBox="0 0 200 150" className="stroke-accent/40 fill-none">
-              <path d="M10,140 C50,120 80,150 120,130 S180,100 190,40" strokeWidth="1" />
-              <path d="M10,120 C50,100 80,130 120,110 S180,80 190,20" strokeWidth="0.5" />
-           </svg>
-        </div>
-
-        {/* Subject Image (Portrait) */}
-        <div className="relative z-10 w-full h-full flex items-center justify-center pt-20">
+      {/* HERO COMPARISON SLIDER */}
+      <section 
+        ref={containerRef}
+        className="relative h-screen w-full comparison-slider"
+        onMouseDown={() => (isDragging.current = true)}
+        onTouchStart={() => (isDragging.current = true)}
+        onMouseMove={handleMove}
+        onTouchMove={handleMove}
+      >
+        <div className="absolute inset-0">
           <img 
-            src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=1974&auto=format&fit=crop" 
-            className="h-[90vh] w-auto object-contain grayscale mix-blend-screen hover:grayscale-0 transition-all duration-1000"
-            alt="Lead Portrait"
+            src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop" 
+            className="comparison-image"
+            alt="After"
           />
+          <div className="absolute inset-0 bg-dark/20 flex items-center justify-end pr-20 pointer-events-none">
+            <div className="flex flex-col items-end gap-4">
+              <span className="text-accent text-[11px] font-black tracking-[0.4em] uppercase">Edited with PhotonForge</span>
+              <h1 className="text-7xl md:text-9xl font-bebas italic text-white leading-none text-right">
+                BEYOND<br/>THE SHOT
+              </h1>
+            </div>
+          </div>
         </div>
 
-        {/* Corner Brand Elements */}
-        <div className="absolute left-12 bottom-12 z-20 flex flex-col gap-6 border-l border-accent/20 pl-8">
-            <div className="space-y-1">
-               <p className="text-[10px] font-black uppercase tracking-[0.4em] text-zinc-600">Next Sprint</p>
-               <p className="text-white font-bold text-sm tracking-widest">MELBOURNE GP</p>
+        <div 
+          className="absolute inset-0 z-10 border-r border-accent/30 overflow-hidden" 
+          style={{ width: `${sliderPos}%` }}
+        >
+          <img 
+            src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop&grayscale=1" 
+            className="comparison-image h-full w-[100vw]"
+            style={{ width: `calc(100vw)` }}
+            alt="Before"
+          />
+          <div className="absolute inset-0 bg-dark/40 flex items-center pl-20 pointer-events-none">
+            <div className="flex flex-col items-start gap-4">
+              <span className="text-zinc-500 text-[11px] font-black tracking-[0.4em] uppercase">Original Raw File</span>
+              <h1 className="text-7xl md:text-9xl font-bebas italic text-outline text-zinc-600 leading-none">
+                THE RAW<br/>REALITY
+              </h1>
             </div>
-            <div className="w-12 h-px bg-accent/30"></div>
-            <div className="space-y-1">
-               <p className="text-[10px] font-black uppercase tracking-[0.4em] text-zinc-600">Team Module</p>
-               <p className="text-white font-bold text-sm tracking-widest">MCLAREN F1 SINCE 2019</p>
-            </div>
+          </div>
         </div>
 
-        <div className="absolute top-32 right-12 z-20 hidden md:block">
-           <div className="px-6 py-3 border border-accent/30 bg-accent/5 backdrop-blur-md rounded-full flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-accent animate-ping"></div>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-accent">Studio Active // v2.5.0</span>
-           </div>
+        <div 
+          className="absolute top-0 bottom-0 z-20 w-1 bg-accent/50 group"
+          style={{ left: `${sliderPos}%` }}
+        >
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div className="w-14 h-14 bg-accent rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(124,255,78,0.5)] group-hover:scale-110 transition-transform">
+              <div className="flex gap-1.5">
+                <div className="w-1 h-3 bg-black rounded-full"></div>
+                <div className="w-1 h-3 bg-black rounded-full"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="absolute bottom-12 right-12 z-50">
+          <label className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-xl border border-white/5 p-4 rounded-3xl hover:border-accent/30 transition-all shadow-2xl">
+            <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center">
+              <UploadIcon className="w-8 h-8 text-black" />
+            </div>
+            <div className="pr-6">
+              <h4 className="text-sm font-black uppercase tracking-widest text-white">Upload yours</h4>
+              <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">Start editing instantly</p>
+            </div>
+            <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
+          </label>
         </div>
       </section>
 
-      {/* SECTION 2: THE DUEL (ON/OFF TRACK) */}
-      <section className="scroll-section flex items-center justify-center bg-[#050505] overflow-hidden">
-        <div className="absolute left-0 top-0 bottom-0 w-1/3 z-10 pointer-events-none opacity-40">
-           <img src="https://images.unsplash.com/photo-1614850523296-d8c1af93d400?q=80&w=2070&auto=format&fit=crop" className="h-full w-full object-cover grayscale" />
-           <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#050505]"></div>
-        </div>
-        
-        <div className="relative z-20 flex flex-col items-center">
-           <div className="flex items-center gap-24 relative">
-              <div className="text-center group cursor-default">
-                 <h2 className="text-[12vw] font-[1000] italic uppercase tracking-tighter stroke-text-heavy opacity-20 group-hover:opacity-100 transition-all">ON</h2>
-                 <p className="text-[10px] font-black tracking-[0.5em] text-zinc-600">TRACK</p>
+      {/* PRODUCT FEATURES */}
+      <section id="product" className="py-40 px-12 bg-dark">
+        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-32">
+          <div className="flex flex-col gap-10">
+            <span className="text-accent text-[11px] font-black tracking-[0.4em] uppercase">Work the way you think</span>
+            <h2 className="text-6xl md:text-8xl font-display font-black tracking-tighter uppercase leading-[0.9]">Always<br/>Bringing<br/><span className="text-outline">The Edit.</span></h2>
+          </div>
+          <div className="grid grid-cols-1 gap-12">
+            {[
+              { title: "Background Removal", desc: "U²-Net AI isolation with pixel-perfect edges in seconds." },
+              { title: "Neural Fitting", desc: "Place text and assets behind subjects with intelligent layering." },
+              { title: "Signature Presets", desc: "A curated set of cinematic looks designed by creative directors." }
+            ].map((feature, i) => (
+              <div key={i} className="group border-b border-white/5 pb-10 hover:border-accent transition-colors">
+                <span className="text-accent font-bebas italic text-2xl">0{i + 1}</span>
+                <h3 className="text-3xl font-display font-black uppercase mt-2 mb-4">{feature.title}</h3>
+                <p className="text-zinc-500 text-sm font-medium">{feature.desc}</p>
               </div>
-              <div className="text-center group cursor-default translate-y-12">
-                 <h2 className="text-[12vw] font-[1000] italic uppercase tracking-tighter stroke-text-heavy opacity-20 group-hover:opacity-100 transition-all">OFF</h2>
-                 <p className="text-[10px] font-black tracking-[0.5em] text-zinc-600">TRACK</p>
-              </div>
-              {/* Signature Style Overlay */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                 <span className="text-[15vw] font-black text-accent text-neon italic translate-y-[-20%] rotate-[-6deg] opacity-80">
-                   Duel
-                 </span>
-              </div>
-           </div>
-        </div>
-
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 z-10 pointer-events-none opacity-40">
-           <img src="https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=2070&auto=format&fit=crop" className="h-full w-full object-cover grayscale scale-x-[-1]" />
-           <div className="absolute inset-0 bg-gradient-to-l from-transparent to-[#050505]"></div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* SECTION 3: SOCIALS (Fanned Out Gallery with Hover) */}
-      <section className="scroll-section flex flex-col items-center justify-center bg-[#0a0a0a] py-24 overflow-hidden">
-        <div className="text-center mb-24 space-y-2 z-20">
-           <h2 className="text-5xl md:text-7xl font-black italic uppercase tracking-tighter text-white">WHAT'S UP</h2>
-           <h2 className="text-5xl md:text-7xl font-black italic uppercase tracking-tighter stroke-text opacity-50">ON SOCIALS</h2>
-        </div>
+      {/* SOCIAL SECTION */}
+      <section className="bg-black py-40 overflow-hidden min-h-[1100px] flex flex-col items-center relative z-0">
+        <div className="w-full max-w-[1440px] px-8 relative z-20">
+          
+          <div className="text-center relative z-0 mb-[-40px]">
+            <h2 className="flex flex-col items-center select-none tracking-tighter">
+              <span className="block text-[10vw] md:text-[7vw] font-black text-white leading-[0.7] uppercase">What's Up</span>
+              <span className="block font-serif italic text-[11vw] md:text-[9vw] text-zinc-800 font-light lowercase mt-[-2.5vw]">on socials</span>
+            </h2>
+          </div>
 
-        <div className="relative w-full max-w-7xl flex justify-center items-end h-[45vh] perspective-1500 px-12">
-          {socialImages.map((src, idx) => {
-            const offset = idx - 2; 
-            const rotation = offset * 15;
-            const translateY = Math.abs(offset) * 40;
-            const translateZ = -Math.abs(offset) * 100;
-            const translateX = offset * 110;
-            
-            return (
-              <div 
-                key={idx}
-                className="absolute w-44 md:w-60 aspect-[3/4] transition-all duration-700 ease-out z-10 hover:z-50 group cursor-pointer"
-                style={{
-                  transform: `translateX(${translateX}px) rotate(${rotation}deg) translateY(${translateY}px) translateZ(${translateZ}px)`
-                }}
-              >
-                <div className="w-full h-full rounded-[2.5rem] overflow-hidden border border-white/10 shadow-2xl transition-all duration-500 
-                              group-hover:scale-125 group-hover:-translate-y-24 group-hover:rotate-0 group-hover:border-accent group-hover:shadow-[0_0_50px_rgba(200,255,0,0.2)]">
-                  <img 
-                    src={src} 
-                    alt={`Social ${idx}`} 
-                    className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-1000"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-8">
-                     <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center border border-accent/40 backdrop-blur-sm">
-                        <span className="text-accent text-xs font-black">LN</span>
-                     </div>
+          <div 
+            ref={socialCardsRef} 
+            className="relative flex items-end justify-center h-[750px] mt-24 perspective-[2000px]"
+          >
+            {socialImages.map((img, i) => {
+              const rotate = (i - 2) * 12;
+              const translateX = (i - 2) * 190;
+              const translateY = Math.abs(i - 2) * 65;
+              const isCenter = i === 2;
+              
+              return (
+                <div 
+                  key={i} 
+                  className="absolute w-[300px] md:w-[380px] aspect-[3/4.4] rounded-[3.5rem] overflow-hidden shadow-[0_50px_100px_rgba(0,0,0,0.8)] cursor-pointer hover:z-[60] group bg-zinc-900"
+                  style={{ 
+                    transform: `translateX(${translateX}px) translateY(${translateY}px) rotate(${rotate}deg)`,
+                    zIndex: 20 - Math.abs(i - 2)
+                  }}
+                >
+                  <div className="w-full h-full relative group-hover:scale-105 group-hover:rotate-0 transition-transform duration-700">
+                    <img 
+                      src={img} 
+                      className={`w-full h-full object-cover transition-all duration-1000 ${isCenter ? '' : 'grayscale group-hover:grayscale-0'}`} 
+                      alt={`Social ${i}`} 
+                      onLoad={() => ScrollTrigger.refresh()}
+                    />
+                    {isCenter && (
+                        <div className="absolute inset-0 ring-4 ring-inset ring-accent/30 rounded-[3.5rem] pointer-events-none"></div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-60 group-hover:opacity-10 transition-opacity duration-700"></div>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80vw] h-[80vw] bg-accent/5 blur-[160px] rounded-full pointer-events-none z-10"></div>
+      </section>
+
+      {/* PRICING SECTION - STEVE JOBS AESTHETIC */}
+      <section id="pricing" ref={pricingRef} className="py-40 px-6 bg-[#050608] border-t border-white/5">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="text-center mb-32 flex flex-col items-center">
+             <span className="text-accent text-[11px] font-black tracking-[0.5em] uppercase mb-8 block">Investment</span>
+             <h2 className="text-7xl md:text-[8rem] font-bebas italic leading-[0.85] tracking-tighter uppercase">
+               Choose Your <br/>
+               <span className="text-outline text-accent">Power Level</span>
+             </h2>
+             <p className="mt-8 text-zinc-500 font-medium text-sm md:text-lg max-w-xl mx-auto uppercase tracking-widest">
+               Simplicity is the ultimate sophistication. <br/> Transparent pricing for every creator.
+             </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border border-white/5 rounded-[4rem] overflow-hidden">
+            {pricingPlans.map((plan, i) => (
+              <div 
+                key={plan.name}
+                className={`pricing-card relative p-12 md:p-16 flex flex-col bg-zinc-950 transition-all duration-700 hover:bg-black group
+                  ${i !== 2 ? 'border-b md:border-b-0 md:border-r border-white/10' : ''}
+                  ${i === 0 ? 'rounded-tl-[3.5rem] rounded-bl-[3.5rem]' : ''}
+                  ${i === 2 ? 'rounded-tr-none rounded-br-none' : ''} 
+                `}
+                /* Asymmetric edges: left is rounded, right is sharp */
+              >
+                {plan.highlighted && (
+                  <div className="absolute top-8 right-8 bg-accent text-black text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-tighter">
+                    Most Popular
+                  </div>
+                )}
+                
+                <div className="mb-12">
+                  <h4 className="text-accent text-xs font-black uppercase tracking-[0.4em] mb-4">{plan.name}</h4>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-4xl md:text-6xl font-display font-black tracking-tighter">$</span>
+                    <span className="text-7xl md:text-8xl font-display font-black tracking-tighter leading-none">{plan.price}</span>
+                    <span className="text-zinc-600 font-bold uppercase tracking-widest text-xs">/mo</span>
+                  </div>
+                </div>
+
+                <div className="flex-grow space-y-6 mb-16">
+                  {plan.features.map(feature => (
+                    <div key={feature} className="flex items-center gap-4 group/item">
+                      <div className="w-1.5 h-1.5 bg-accent group-hover/item:scale-150 transition-transform rounded-full"></div>
+                      <span className="text-zinc-400 group-hover/item:text-white transition-colors text-sm font-bold uppercase tracking-widest">{feature}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <button className={`w-full py-6 text-xs font-black uppercase tracking-[0.3em] transition-all rounded-2xl
+                  ${plan.highlighted 
+                    ? 'bg-accent text-black hover:bg-white' 
+                    : 'bg-zinc-900 text-zinc-400 border border-white/5 hover:bg-white hover:text-black hover:border-white'}
+                `}>
+                  Start with {plan.name}
+                </button>
               </div>
-            );
-          })}
-        </div>
-
-        <div className="mt-32 z-20">
-           <button className="px-10 py-4 bg-zinc-900 border border-white/10 text-[10px] font-black uppercase tracking-[0.5em] text-zinc-500 hover:text-accent hover:border-accent transition-all">
-             Discover The Feed
-           </button>
-        </div>
-      </section>
-
-      {/* SECTION 4: THE ULTIMATE FOOTER (Exact Match to Screenshot) */}
-      <section className="scroll-section flex flex-col items-center justify-center bg-[#0a0b08] bg-topo overflow-hidden">
-        {/* Editorial Heading */}
-        <div className="relative z-10 w-full max-w-6xl text-center mb-24 px-6">
-            <h2 className="text-6xl md:text-[9vw] font-black leading-none uppercase tracking-tighter text-white select-none">
-              ALWAYS <span className="text-zinc-800">BRINGING</span><br/>
-              THE <span className="stroke-text-heavy opacity-40 italic">FIGHT.</span>
-            </h2>
-            <div className="absolute top-[-20%] left-1/2 -translate-x-1/2 pointer-events-none">
-               <span className="text-accent text-[14vw] opacity-40 font-black italic -rotate-12 translate-y-12 text-neon">
-                 Lando
-               </span>
-            </div>
-        </div>
-
-        {/* Main Footer Layout */}
-        <div className="relative z-10 w-full max-w-7xl grid md:grid-cols-3 gap-16 md:gap-8 items-center px-12 pb-12">
-            {/* Left Nav (Pages) */}
-            <div className="space-y-10 order-2 md:order-1">
-               <div className="space-y-2">
-                  <p className="text-[11px] font-black uppercase tracking-[0.5em] text-zinc-700">Pages</p>
-                  <div className="flex flex-col gap-3">
-                    {['HOME', 'ON TRACK', 'OFF TRACK', 'CALENDAR', 'STORE'].map(p => (
-                      <span key={p} className="text-2xl font-[1000] uppercase tracking-tighter text-white hover:text-accent cursor-pointer transition-all hover:translate-x-2">
-                        {p}
-                      </span>
-                    ))}
-                  </div>
-               </div>
-               <div className="pt-4">
-                  <span className="text-accent text-sm font-black uppercase tracking-[0.3em] cursor-pointer hover:underline underline-offset-8">
-                    VISIT STORE →
-                  </span>
-               </div>
-            </div>
-
-            {/* Central Focal Point */}
-            <div className="flex flex-col items-center gap-10 order-1 md:order-2">
-               <div className="relative w-full max-w-[340px] aspect-[4/5] overflow-hidden rounded-[4rem] border border-white/10 group cursor-pointer shadow-2xl">
-                  <img 
-                    src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2070&auto=format&fit=crop" 
-                    className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-1000 group-hover:scale-110"
-                    alt="Center Character"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
-                  {/* Topography overlay inside card */}
-                  <div className="absolute inset-0 bg-topo opacity-10"></div>
-               </div>
-               <button className="group relative px-14 py-6 bg-zinc-950 border border-white/10 text-xs font-black uppercase tracking-[0.5em] text-white hover:bg-white hover:text-black transition-all overflow-hidden">
-                 <span className="relative z-10">BUSINESS ENQUIRIES</span>
-                 <div className="absolute inset-0 bg-accent translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
-               </button>
-            </div>
-
-            {/* Right Side (Socials) */}
-            <div className="space-y-10 md:text-right order-3">
-               <div className="space-y-2">
-                  <p className="text-[11px] font-black uppercase tracking-[0.5em] text-zinc-700">Follow On</p>
-                  <div className="flex flex-col gap-3">
-                    {['TIKTOK', 'INSTAGRAM', 'YOUTUBE', 'TWITCH'].map(s => (
-                      <span key={s} className="text-2xl font-[1000] uppercase tracking-tighter text-white hover:text-accent cursor-pointer transition-all hover:-translate-x-2">
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-               </div>
-            </div>
-        </div>
-
-        {/* Brand Partner Ticker (Moving Horizontal Names) */}
-        <div className="w-full mt-20 py-12 border-y border-white/5 bg-black/40 backdrop-blur-sm overflow-hidden">
-            <div className="animate-marquee flex gap-32 whitespace-nowrap">
-                {[...partnerLogos, ...partnerLogos].map((logo, idx) => (
-                    <span key={idx} className="text-4xl font-black italic uppercase tracking-tighter text-zinc-900 hover:text-accent transition-colors cursor-default">
-                        {logo}
-                    </span>
-                ))}
-            </div>
-        </div>
-
-        {/* Legal Bottom Bar */}
-        <div className="w-full max-w-7xl flex flex-col md:flex-row justify-between items-center py-10 px-12 gap-6 mt-auto">
-            <span className="text-[10px] font-black text-zinc-800 uppercase tracking-[0.4em]">
-              &copy; 2025 PIXSHOP STUDIO. ALL RIGHTS RESERVED
-            </span>
-            <div className="flex gap-12 text-[10px] font-black text-zinc-800 uppercase tracking-[0.4em]">
-               <span className="hover:text-accent cursor-pointer transition-colors">PRIVACY POLICY</span>
-               <span className="hover:text-accent cursor-pointer transition-colors">TERMS</span>
-            </div>
+            ))}
+          </div>
+          
+          <div className="mt-20 text-center">
+            <p className="text-zinc-600 text-[10px] font-black uppercase tracking-[0.4em]">
+              All plans include high-speed neural processing. No credit card required to start.
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* Initiation Overlay */}
-      <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[90]">
-         <label htmlFor="master-upload" className="group relative cursor-pointer active:scale-95 transition-all">
-            <div className="absolute -inset-1 bg-accent/20 rounded-sm blur-lg group-hover:bg-accent/40 transition"></div>
-            <div className="relative px-12 py-5 bg-accent text-black font-black text-sm uppercase tracking-[0.3em] flex items-center gap-4">
-               <UploadIcon className="w-5 h-5" />
-               ENTER STUDIO
+      {/* FINAL BRANDING FOOTER */}
+      <footer className="relative pt-32 pb-20 px-8 bg-dark overflow-hidden">
+        <div className="max-w-[1240px] mx-auto flex flex-col items-center gap-16">
+          <div className="w-20 h-20 bg-accent rounded-2xl flex items-center justify-center rotate-12 hover:rotate-45 transition-transform duration-700 cursor-pointer">
+            <div className="w-10 h-10 bg-black rotate-45"></div>
+          </div>
+          
+          <div className="text-center">
+            <h3 className="text-[12vw] font-bebas italic leading-[0.75] text-white uppercase tracking-tighter">
+              Always<br/>
+              <span className="text-outline text-accent">Bringing</span><br/>
+              The Edit.
+            </h3>
+          </div>
+
+          <div className="flex flex-col md:flex-row justify-between w-full items-center gap-12 mt-20 text-[10px] font-black uppercase tracking-[0.4em] text-zinc-600">
+            <div className="flex gap-12">
+              <span className="hover:text-accent cursor-pointer transition-colors">Instagram</span>
+              <span className="hover:text-accent cursor-pointer transition-colors">TikTok</span>
+              <span className="hover:text-accent cursor-pointer transition-colors">YouTube</span>
             </div>
-         </label>
-         <input id="master-upload" type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
-      </div>
+            <span>© 2025 PHOTONFORGE // ALL RIGHTS RESERVED.</span>
+            <div className="flex gap-12">
+              <span className="hover:text-white cursor-pointer transition-colors">Privacy</span>
+              <span className="hover:text-white cursor-pointer transition-colors">Terms</span>
+              <span className="hover:text-white cursor-pointer transition-colors">Legal</span>
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
