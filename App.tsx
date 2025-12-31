@@ -1,10 +1,5 @@
-
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
-*/
-
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, createContext, useContext } from 'react';
+import { HashRouter, Routes, Route, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop';
 import { removeBackground } from '@imgly/background-removal';
 import { 
@@ -29,18 +24,31 @@ import {
 } from './components/icons';
 import StartScreen from './components/StartScreen';
 
+// --- Context for Image State ---
+interface ImageContextType {
+  history: File[];
+  historyIndex: number;
+  setHistory: React.Dispatch<React.SetStateAction<File[]>>;
+  setHistoryIndex: React.Dispatch<React.SetStateAction<number>>;
+  resetEditor: () => void;
+}
+
+const ImageContext = createContext<ImageContextType | undefined>(undefined);
+
+const useImageState = () => {
+  const context = useContext(ImageContext);
+  if (!context) throw new Error("useImageState must be used within an ImageProvider");
+  return context;
+};
+
+// --- Helper for conversion ---
 const dataURLtoFile = (dataurl: string, filename: string): File => {
     const arr = dataurl.split(',');
-    if (arr.length < 2) throw new Error("Invalid data URL");
-    const mimeMatch = arr[0].match(/:(.*?);/);
-    if (!mimeMatch || !mimeMatch[1]) throw new Error("Could not parse MIME type from data URL");
-    const mime = mimeMatch[1];
+    const mime = arr[0].match(/:(.*?);/)![1];
     const bstr = atob(arr[1]);
     let n = bstr.length;
     const u8arr = new Uint8Array(n);
-    while(n--){
-        u8arr[n] = bstr.charCodeAt(n);
-    }
+    while(n--) u8arr[n] = bstr.charCodeAt(n);
     return new File([u8arr], filename, {type:mime});
 }
 
@@ -53,9 +61,11 @@ interface NativeFilters {
   exposure: number;
 }
 
-const App: React.FC = () => {
-  const [history, setHistory] = useState<File[]>([]);
-  const [historyIndex, setHistoryIndex] = useState<number>(-1);
+const EditorPage: React.FC = () => {
+  const { history, historyIndex, setHistory, setHistoryIndex, resetEditor } = useImageState();
+  const navigate = useNavigate();
+  const location = useLocation();
+  
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingMessage, setLoadingMessage] = useState<string>('AI is working its magic...');
   const [error, setError] = useState<string | null>(null);
@@ -113,8 +123,6 @@ const App: React.FC = () => {
       setCurrentImageUrl(url);
       setSubjectCutoutUrl(null); 
       return () => URL.revokeObjectURL(url);
-    } else {
-      setCurrentImageUrl(null);
     }
   }, [currentImage]);
   
@@ -123,8 +131,6 @@ const App: React.FC = () => {
       const url = URL.createObjectURL(originalImage);
       setOriginalImageUrl(url);
       return () => URL.revokeObjectURL(url);
-    } else {
-      setOriginalImageUrl(null);
     }
   }, [originalImage]);
 
@@ -157,22 +163,12 @@ const App: React.FC = () => {
     };
   }, [isResizing, isDraggingCanvas, handleMouseMove, handleMouseUp]);
 
-  const handleImageUpload = useCallback((files: FileList | null) => {
-    if (files && files[0]) {
-      const file = files[0];
-      setHistory([file]);
-      setHistoryIndex(0);
-      setPanOffset({ x: 0, y: 0 });
-      setActiveTab('laboratory');
-    }
-  }, []);
-
   const addImageToHistory = useCallback((newImageFile: File) => {
     const newHistory = history.slice(0, historyIndex + 1);
     newHistory.push(newImageFile);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
-  }, [history, historyIndex]);
+  }, [history, historyIndex, setHistory, setHistoryIndex]);
 
   const handleImagine = async (prompt: string) => {
     if (!currentImage) return;
@@ -182,7 +178,7 @@ const App: React.FC = () => {
         const generatedImageUrl = await generateNewImage(prompt, currentImage);
         addImageToHistory(dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`));
     } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to imagine.');
+        setError(err instanceof Error ? err.message : 'Failed.');
     } finally {
         setIsLoading(false);
     }
@@ -197,7 +193,7 @@ const App: React.FC = () => {
         addImageToHistory(dataURLtoFile(editedImageUrl, `edited-${Date.now()}.png`));
         setEditHotspot(null);
     } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to retouch.');
+        setError(err instanceof Error ? err.message : 'Failed.');
     } finally {
         setIsLoading(false);
     }
@@ -212,7 +208,7 @@ const App: React.FC = () => {
         addImageToHistory(dataURLtoFile(resultUrl, `apparel-${Date.now()}.png`));
         setEditHotspot(null);
     } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed apparel fitting.');
+        setError(err instanceof Error ? err.message : 'Failed.');
     } finally {
         setIsLoading(false);
     }
@@ -226,7 +222,7 @@ const App: React.FC = () => {
         const filteredImageUrl = await generateFilteredImage(currentImage, filterPrompt);
         addImageToHistory(dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`));
     } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to apply filter.');
+        setError(err instanceof Error ? err.message : 'Failed.');
     } finally {
         setIsLoading(false);
     }
@@ -240,7 +236,7 @@ const App: React.FC = () => {
         const adjustedImageUrl = await generateAdjustedImage(currentImage, adjustmentPrompt);
         addImageToHistory(dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`));
     } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to apply adjustment.');
+        setError(err instanceof Error ? err.message : 'Failed.');
     } finally {
         setIsLoading(false);
     }
@@ -273,13 +269,7 @@ const App: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(
-      image,
-      completedCrop.x * scaleX, completedCrop.y * scaleY,
-      completedCrop.width * scaleX, completedCrop.height * scaleY,
-      0, 0, completedCrop.width, completedCrop.height,
-    );
+    ctx.drawImage(image, completedCrop.x * scaleX, completedCrop.y * scaleY, completedCrop.width * scaleX, completedCrop.height * scaleY, 0, 0, completedCrop.width, completedCrop.height);
     addImageToHistory(dataURLtoFile(canvas.toDataURL('image/png'), `cropped-${Date.now()}.png`));
   };
 
@@ -349,13 +339,6 @@ const App: React.FC = () => {
     setIsLoading(false);
   };
 
-  const resetToHome = () => {
-    setHistory([]);
-    setHistoryIndex(-1);
-    setPosterText('');
-    setSubjectCutoutUrl(null);
-  };
-
   const menuItems = [
     { id: 'imagine', label: 'Imagine', icon: ImageIcon },
     { id: 'laboratory', label: 'Laboratory', icon: ShirtIcon },
@@ -365,15 +348,13 @@ const App: React.FC = () => {
     { id: 'crop', label: 'Crop', icon: CropIcon },
   ];
 
-  if (historyIndex === -1) {
-    return <StartScreen onFileSelect={handleImageUpload} />;
-  }
+  if (historyIndex === -1 && history.length === 0) return <Navigate to="/" />;
 
   const currentFiltersString = `brightness(${nativeFilters.brightness}%) contrast(${nativeFilters.contrast}%) saturate(${nativeFilters.saturate}%) brightness(${nativeFilters.exposure}%)`;
 
   return (
     <div className={`fixed inset-0 flex flex-col bg-black text-gray-100 overflow-hidden animate-fade-in ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
-      <Header onExport={handleExport} onHome={resetToHome} />
+      <Header onExport={handleExport} onHome={() => { resetEditor(); navigate("/"); }} />
       
       <div className="flex-grow flex flex-col md:flex-row overflow-hidden relative z-10 pt-20">
         <aside 
@@ -444,6 +425,43 @@ const App: React.FC = () => {
         </main>
       </div>
     </div>
+  );
+};
+
+const StartScreenRoute: React.FC = () => {
+  const { setHistory, setHistoryIndex } = useImageState();
+  const navigate = useNavigate();
+
+  const handleImageUpload = (files: FileList | null) => {
+    if (files && files[0]) {
+      setHistory([files[0]]);
+      setHistoryIndex(0);
+      navigate("/editor");
+    }
+  };
+
+  return <StartScreen onFileSelect={handleImageUpload} />;
+};
+
+const App: React.FC = () => {
+  const [history, setHistory] = useState<File[]>([]);
+  const [historyIndex, setHistoryIndex] = useState<number>(-1);
+
+  const resetEditor = () => {
+    setHistory([]);
+    setHistoryIndex(-1);
+  };
+
+  return (
+    <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor }}>
+      <HashRouter>
+        <Routes>
+          <Route index element={<StartScreenRoute />} />
+          <Route path="editor" element={<EditorPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </HashRouter>
+    </ImageContext.Provider>
   );
 };
 
