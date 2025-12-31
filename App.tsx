@@ -23,6 +23,8 @@ import {
   TypeIcon, ShirtIcon 
 } from './components/icons';
 import StartScreen from './components/StartScreen';
+import AuthPage from './components/AuthPage';
+import { ToastProvider } from './components/Toast';
 
 // --- Context for Image State ---
 interface ImageContextType {
@@ -348,15 +350,40 @@ const EditorPage: React.FC = () => {
     { id: 'crop', label: 'Crop', icon: CropIcon },
   ];
 
-  if (historyIndex === -1 && history.length === 0) return <Navigate to="/" />;
+  if (historyIndex === -1 && history.length === 0 && location.pathname === '/editor') return <Navigate to="/" />;
 
   const currentFiltersString = `brightness(${nativeFilters.brightness}%) contrast(${nativeFilters.contrast}%) saturate(${nativeFilters.saturate}%) brightness(${nativeFilters.exposure}%)`;
 
   return (
     <div className={`fixed inset-0 flex flex-col bg-black text-gray-100 overflow-hidden animate-fade-in ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
-      <Header onExport={handleExport} onHome={() => { resetEditor(); navigate("/"); }} />
       
-      <div className="flex-grow flex flex-col md:flex-row overflow-hidden relative z-10 pt-20">
+      {/* Editor Toolbar (Logo Left, Export/Profile Right) */}
+      <header className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-[#050608] shrink-0 z-50">
+        <div 
+          onClick={() => { resetEditor(); navigate("/"); }} 
+          className="flex items-center gap-3 cursor-pointer group"
+        >
+          <div className="w-5 h-5 bg-accent rounded-sm rotate-45 group-hover:rotate-[225deg] transition-transform duration-700"></div>
+          <span className="text-[10px] font-display font-black tracking-[0.4em] uppercase text-white">PhotonForge</span>
+        </div>
+
+        <div className="flex items-center gap-6">
+          <button 
+            onClick={handleExport}
+            className="px-6 py-2 bg-accent text-black text-[10px] font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_0_20px_rgba(124,255,78,0.2)]"
+          >
+            Export Render
+          </button>
+          
+          <div className="flex items-center gap-3 border-l border-white/10 pl-6">
+            <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center overflow-hidden cursor-pointer hover:border-accent/50 transition-all">
+               <img src="https://ui-avatars.com/api/?name=User&background=111&color=7CFF4E" alt="Profile" className="w-full h-full object-cover" />
+            </div>
+          </div>
+        </div>
+      </header>
+      
+      <div className="flex-grow flex flex-col md:flex-row overflow-hidden relative z-10">
         <aside 
           style={{ width: window.innerWidth < 768 ? '100%' : `${sidebarWidth}px` }}
           className={`absolute md:relative inset-x-0 bottom-0 md:inset-auto bg-[#080808]/95 backdrop-blur-xl border-t md:border-t-0 md:border-r border-white/10 flex flex-col z-40 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-y-0' : 'translate-y-[calc(100%-48px)] md:translate-y-0'} h-[85vh] md:h-full`}
@@ -453,15 +480,18 @@ const App: React.FC = () => {
   };
 
   return (
-    <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor }}>
-      <HashRouter>
-        <Routes>
-          <Route index element={<StartScreenRoute />} />
-          <Route path="editor" element={<EditorPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </HashRouter>
-    </ImageContext.Provider>
+    <ToastProvider>
+      <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor }}>
+        <HashRouter>
+          <Routes>
+            <Route index element={<StartScreenRoute />} />
+            <Route path="auth" element={<AuthPage />} />
+            <Route path="editor" element={<EditorPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </HashRouter>
+      </ImageContext.Provider>
+    </ToastProvider>
   );
 };
 

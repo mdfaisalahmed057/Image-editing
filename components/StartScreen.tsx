@@ -22,6 +22,10 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
   const workflowRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
+  const handleUploadClick = () => {
+    navigate('/auth');
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onFileSelect(e.target.files);
   };
@@ -170,14 +174,22 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         </div>
 
         <div className="absolute bottom-12 right-12 z-50">
-          <label className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-xl border border-white/5 p-4 rounded-3xl hover:border-accent/30 transition-all shadow-2xl">
+          <button 
+            onClick={handleUploadClick}
+            className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-xl border border-white/5 p-4 rounded-3xl hover:border-accent/30 transition-all shadow-2xl"
+          >
             <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center"><UploadIcon className="w-8 h-8 text-black" /></div>
-            <div className="pr-6">
+            <div className="pr-6 text-left">
               <h4 className="text-sm font-black uppercase tracking-widest text-white">Upload yours</h4>
               <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">Start editing instantly</p>
             </div>
-            <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
-          </label>
+            <input 
+              type="file" 
+              className="hidden" 
+              accept="image/*" 
+              onChange={handleFileChange} 
+            />
+          </button>
         </div>
       </section>
 
