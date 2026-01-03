@@ -22,6 +22,10 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
   const workflowRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
+  const handleUploadClick = () => {
+    navigate('/auth');
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onFileSelect(e.target.files);
   };
@@ -135,12 +139,13 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
       <section 
         id="product"
         ref={containerRef}
-        className="relative h-screen w-full comparison-slider overflow-hidden"
+        className="relative h-screen w-full comparison-slider overflow-hidden select-none"
         onMouseDown={() => (isDragging.current = true)}
         onTouchStart={() => (isDragging.current = true)}
         onMouseMove={handleMove}
         onTouchMove={handleMove}
       >
+<<<<<<< HEAD
         <div className="absolute inset-0">
           <img src="assets\pixshop-export.png" className="comparison-image" alt="After" />
           <div className="absolute inset-0 bg-dark/20 flex items-center justify-end pr-20 pointer-events-none">
@@ -162,22 +167,63 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         </div>
 
         <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/50 group" style={{ left: `${sliderPos}%` }}>
+=======
+        {/* AFTER IMAGE (Base) */}
+        <div className="absolute inset-0 w-full h-full">
+          <img 
+            src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop" 
+            className="w-full h-full object-cover pointer-events-none select-none" 
+            alt="After" 
+            draggable={false}
+          />
+        </div>
+
+        {/* BEFORE IMAGE (Clipped Layer) */}
+        <div 
+          className="absolute inset-y-0 left-0 z-10 border-r-2 border-accent/40 overflow-hidden pointer-events-none select-none" 
+          style={{ width: `${sliderPos}%` }}
+        >
+          <div className="relative h-full w-[100vw]">
+            <img 
+              src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop&grayscale=1" 
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" 
+              alt="Before" 
+              draggable={false}
+              style={{ width: '100vw' }}
+            />
+          </div>
+        </div>
+
+        {/* SLIDER HANDLE */}
+        <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/60 group pointer-events-none" style={{ left: `${sliderPos}%` }}>
+>>>>>>> f1f81f6aefa01c4d2b3a3b166d27ad3cbfe8e94b
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-            <div className="w-14 h-14 bg-accent rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(124,255,78,0.5)] group-hover:scale-110 transition-transform">
+            <div className="w-14 h-14 bg-accent rounded-full flex items-center justify-center shadow-[0_0_40px_rgba(124,255,78,0.6)] scale-90 group-hover:scale-100 transition-transform">
               <div className="flex gap-1.5"><div className="w-1 h-3 bg-black rounded-full"></div><div className="w-1 h-3 bg-black rounded-full"></div></div>
             </div>
           </div>
         </div>
 
+        {/* FLOATING ACTION BUTTON */}
         <div className="absolute bottom-12 right-12 z-50">
-          <label className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-xl border border-white/5 p-4 rounded-3xl hover:border-accent/30 transition-all shadow-2xl">
-            <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center"><UploadIcon className="w-8 h-8 text-black" /></div>
-            <div className="pr-6">
+          <button 
+            onClick={handleUploadClick}
+            className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-xl border border-white/5 p-4 rounded-3xl hover:border-accent/30 transition-all shadow-2xl active:scale-95"
+          >
+            <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center shadow-lg shadow-accent/20">
+              <UploadIcon className="w-8 h-8 text-black" />
+            </div>
+            <div className="pr-6 text-left">
               <h4 className="text-sm font-black uppercase tracking-widest text-white">Upload yours</h4>
               <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">Start editing instantly</p>
             </div>
-            <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
-          </label>
+            <input 
+              type="file" 
+              className="hidden" 
+              accept="image/*" 
+              onChange={handleFileChange} 
+            />
+          </button>
         </div>
       </section>
 

@@ -23,6 +23,12 @@ import {
   TypeIcon, ShirtIcon 
 } from './components/icons';
 import StartScreen from './components/StartScreen';
+import AuthPage from './components/AuthPage';
+import { ToastProvider, useToast } from './components/Toast';
+import { useAuth } from './hooks/useAuth';
+import { uploadImage } from './services/firebase/storageService';
+import { saveImageMetadata, logInteraction } from './services/firebase/dbService';
+import { STORAGE_PATHS } from './schema/appSchema';
 
 // --- Context for Image State ---
 interface ImageContextType {
@@ -41,7 +47,6 @@ const useImageState = () => {
   return context;
 };
 
-// --- Helper for conversion ---
 const dataURLtoFile = (dataurl: string, filename: string): File => {
     const arr = dataurl.split(',');
     const mime = arr[0].match(/:(.*?);/)![1];
@@ -63,12 +68,13 @@ interface NativeFilters {
 
 const EditorPage: React.FC = () => {
   const { history, historyIndex, setHistory, setHistoryIndex, resetEditor } = useImageState();
+  const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingMessage, setLoadingMessage] = useState<string>('AI is working its magic...');
-  const [error, setError] = useState<string | null>(null);
   const [editHotspot, setEditHotspot] = useState<{ x: number, y: number } | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('laboratory');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -99,7 +105,7 @@ const EditorPage: React.FC = () => {
   const [textBehind, setTextBehind] = useState(false);
   const [subjectCutoutUrl, setSubjectCutoutUrl] = useState<string | null>(null);
   const [letterSpacing, setLetterSpacing] = useState('0');
-  const [lineHeight, setLineHeight] = useState('1');
+  const [lineHeight, setLetterHeight] = useState('1');
   const [rotation, setRotation] = useState(0);
   const [glowAmount, setGlowAmount] = useState(0);
 
@@ -163,12 +169,30 @@ const EditorPage: React.FC = () => {
     };
   }, [isResizing, isDraggingCanvas, handleMouseMove, handleMouseUp]);
 
-  const addImageToHistory = useCallback((newImageFile: File) => {
+  const addImageToHistory = useCallback(async (newImageFile: File, type: 'upload' | 'edited' | 'imagine' = 'edited', prompt?: string) => {
     const newHistory = history.slice(0, historyIndex + 1);
     newHistory.push(newImageFile);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
-  }, [history, historyIndex, setHistory, setHistoryIndex]);
+
+    // Persistence Layer
+    if (user) {
+      try {
+        const path = type === 'upload' ? STORAGE_PATHS.USER_UPLOADS(user.uid) : STORAGE_PATHS.USER_EDITS(user.uid);
+        const url = await uploadImage(newImageFile, path);
+        await saveImageMetadata({
+          userId: user.uid,
+          originalUrl: url,
+          fileName: newImageFile.name,
+          type,
+          prompt,
+          timestamp: Date.now()
+        });
+      } catch (err) {
+        console.error("Persistence failed", err);
+      }
+    }
+  }, [history, historyIndex, setHistory, setHistoryIndex, user]);
 
   const handleImagine = async (prompt: string) => {
     if (!currentImage) return;
@@ -176,9 +200,11 @@ const EditorPage: React.FC = () => {
     setLoadingMessage('Reimagining Scene...');
     try {
         const generatedImageUrl = await generateNewImage(prompt, currentImage);
-        addImageToHistory(dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`));
-    } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed.');
+        const file = dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`);
+        await addImageToHistory(file, 'imagine', prompt);
+        await logInteraction({ userId: user?.uid || 'anon', type: 'imagine', timestamp: Date.now(), metadata: { prompt } });
+    } catch (err: any) {
+        showToast(err.message, 'error');
     } finally {
         setIsLoading(false);
     }
@@ -190,10 +216,12 @@ const EditorPage: React.FC = () => {
     setLoadingMessage('Neural Retouching...');
     try {
         const editedImageUrl = await generateEditedImage(currentImage, prompt, editHotspot);
-        addImageToHistory(dataURLtoFile(editedImageUrl, `edited-${Date.now()}.png`));
+        const file = dataURLtoFile(editedImageUrl, `edited-${Date.now()}.png`);
+        await addImageToHistory(file, 'edited', prompt);
         setEditHotspot(null);
-    } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed.');
+        await logInteraction({ userId: user?.uid || 'anon', type: 'retouch', timestamp: Date.now() });
+    } catch (err: any) {
+        showToast(err.message, 'error');
     } finally {
         setIsLoading(false);
     }
@@ -205,10 +233,11 @@ const EditorPage: React.FC = () => {
     setLoadingMessage(`Composite Fitting...`);
     try {
         const resultUrl = await generateApparelEdit(currentImage, garments, categories, prompt, editHotspot);
-        addImageToHistory(dataURLtoFile(resultUrl, `apparel-${Date.now()}.png`));
+        const file = dataURLtoFile(resultUrl, `apparel-${Date.now()}.png`);
+        await addImageToHistory(file);
         setEditHotspot(null);
-    } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed.');
+    } catch (err: any) {
+        showToast(err.message, 'error');
     } finally {
         setIsLoading(false);
     }
@@ -220,9 +249,11 @@ const EditorPage: React.FC = () => {
     setLoadingMessage('Applying Pro Style...');
     try {
         const filteredImageUrl = await generateFilteredImage(currentImage, filterPrompt);
-        addImageToHistory(dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`));
-    } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed.');
+        const file = dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`);
+        await addImageToHistory(file, 'edited', filterPrompt);
+        await logInteraction({ userId: user?.uid || 'anon', type: 'filter', timestamp: Date.now(), metadata: { filterPrompt } });
+    } catch (err: any) {
+        showToast(err.message, 'error');
     } finally {
         setIsLoading(false);
     }
@@ -234,9 +265,10 @@ const EditorPage: React.FC = () => {
     setLoadingMessage('Fine-Tuning Visuals...');
     try {
         const adjustedImageUrl = await generateAdjustedImage(currentImage, adjustmentPrompt);
-        addImageToHistory(dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`));
-    } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed.');
+        const file = dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`);
+        await addImageToHistory(file);
+    } catch (err: any) {
+        showToast(err.message, 'error');
     } finally {
         setIsLoading(false);
     }
@@ -281,8 +313,8 @@ const EditorPage: React.FC = () => {
       const blob = await removeBackground(currentImage);
       setSubjectCutoutUrl(URL.createObjectURL(blob));
       setTextBehind(true);
-    } catch (err) {
-      setError('Background removal failed.');
+    } catch (err: any) {
+      showToast(err.message, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -332,10 +364,15 @@ const EditorPage: React.FC = () => {
       ctx.filter = filters;
       ctx.drawImage(cutoutImg, 0, 0, canvas.width, canvas.height);
     }
+    const dataUrl = canvas.toDataURL('image/png', 1.0);
     const link = document.createElement('a');
     link.download = `pixshop-export-${Date.now()}.png`;
-    link.href = canvas.toDataURL('image/png', 1.0);
+    link.href = dataUrl;
     link.click();
+    
+    if (user) {
+      await logInteraction({ userId: user.uid, type: 'export', timestamp: Date.now() });
+    }
     setIsLoading(false);
   };
 
@@ -348,15 +385,39 @@ const EditorPage: React.FC = () => {
     { id: 'crop', label: 'Crop', icon: CropIcon },
   ];
 
-  if (historyIndex === -1 && history.length === 0) return <Navigate to="/" />;
+  if (historyIndex === -1 && history.length === 0 && location.pathname === '/editor') return <Navigate to="/" />;
 
   const currentFiltersString = `brightness(${nativeFilters.brightness}%) contrast(${nativeFilters.contrast}%) saturate(${nativeFilters.saturate}%) brightness(${nativeFilters.exposure}%)`;
 
   return (
     <div className={`fixed inset-0 flex flex-col bg-black text-gray-100 overflow-hidden animate-fade-in ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
-      <Header onExport={handleExport} onHome={() => { resetEditor(); navigate("/"); }} />
       
-      <div className="flex-grow flex flex-col md:flex-row overflow-hidden relative z-10 pt-20">
+      <header className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-[#050608] shrink-0 z-50">
+        <div 
+          onClick={() => { resetEditor(); navigate("/"); }} 
+          className="flex items-center gap-3 cursor-pointer group"
+        >
+          <div className="w-5 h-5 bg-accent rounded-sm rotate-45 group-hover:rotate-[225deg] transition-transform duration-700"></div>
+          <span className="text-[10px] font-display font-black tracking-[0.4em] uppercase text-white">PhotonForge</span>
+        </div>
+
+        <div className="flex items-center gap-6">
+          <button 
+            onClick={handleExport}
+            className="px-6 py-2 bg-accent text-black text-[10px] font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_0_20px_rgba(124,255,78,0.2)]"
+          >
+            Export Render
+          </button>
+          
+          <div className="flex items-center gap-3 border-l border-white/10 pl-6">
+            <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center overflow-hidden cursor-pointer hover:border-accent/50 transition-all">
+               <img src={user?.photoURL || `https://ui-avatars.com/api/?name=${user?.displayName || 'User'}&background=111&color=7CFF4E`} alt="Profile" className="w-full h-full object-cover" />
+            </div>
+          </div>
+        </div>
+      </header>
+      
+      <div className="flex-grow flex flex-col md:flex-row overflow-hidden relative z-10">
         <aside 
           style={{ width: window.innerWidth < 768 ? '100%' : `${sidebarWidth}px` }}
           className={`absolute md:relative inset-x-0 bottom-0 md:inset-auto bg-[#080808]/95 backdrop-blur-xl border-t md:border-t-0 md:border-r border-white/10 flex flex-col z-40 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-y-0' : 'translate-y-[calc(100%-48px)] md:translate-y-0'} h-[85vh] md:h-full`}
@@ -386,7 +447,7 @@ const EditorPage: React.FC = () => {
           <div className="flex-grow p-4 overflow-y-auto custom-scrollbar">
             {activeTab === 'imagine' && <ImaginePanel onImagine={handleImagine} isLoading={isLoading} />}
             {activeTab === 'laboratory' && <ApparelPanel onApply={handleApparelApply} onRetouch={handleRetouch} isHotspotSet={!!editHotspot} isLoading={isLoading} />}
-            {activeTab === 'text' && <TypographyPanel text={posterText} setText={setPosterText} fontFamily={fontFamily} setFontFamily={setFontFamily} color={textColor} setColor={setTextColor} size={textSize} setSize={setTextSize} scaleX={textScaleX} setScaleX={setTextScaleX} scaleY={textScaleY} setScaleY={setTextScaleY} weight={textWeight} setWeight={setTextWeight} isStroke={textIsStroke} setIsStroke={setTextIsStroke} opacity={textOpacity} setOpacity={setTextOpacity} x={textX} setX={setTextX} y={textY} setY={setTextY} align={textAlign} setAlign={setTextAlign} behind={textBehind} setBehind={setTextBehind} letterSpacing={letterSpacing} setLetterSpacing={setLetterSpacing} lineHeight={lineHeight} setLineHeight={setLineHeight} rotation={rotation} setRotation={setRotation} glowAmount={glowAmount} setGlowAmount={setGlowAmount} onExtractSubject={handleExtractSubject} hasSubjectCutout={!!subjectCutoutUrl} />}
+            {activeTab === 'text' && <TypographyPanel text={posterText} setText={setPosterText} fontFamily={fontFamily} setFontFamily={setFontFamily} color={textColor} setColor={setTextColor} size={textSize} setSize={setTextSize} scaleX={textScaleX} setScaleX={setTextScaleX} scaleY={textScaleY} setScaleY={setTextScaleY} weight={textWeight} setWeight={setTextWeight} isStroke={textIsStroke} setIsStroke={setTextIsStroke} opacity={textOpacity} setOpacity={setTextOpacity} x={textX} setX={setTextX} y={textY} setY={setTextY} align={textAlign} setAlign={setTextAlign} behind={textBehind} setBehind={setTextBehind} letterSpacing={letterSpacing} setLetterSpacing={setLetterSpacing} lineHeight={lineHeight} setLineHeight={setLetterHeight} rotation={rotation} setRotation={setRotation} glowAmount={glowAmount} setGlowAmount={setGlowAmount} onExtractSubject={handleExtractSubject} hasSubjectCutout={!!subjectCutoutUrl} />}
             {activeTab === 'adjust' && <AdjustmentPanel onApplyAdjustment={handleApplyAdjustment} isLoading={isLoading} nativeFilters={nativeFilters} setNativeFilters={setNativeFilters} onCommitNativeFilters={handleCommitNativeFilters} />}
             {activeTab === 'filters' && <FilterPanel onApplyFilter={handleApplyFilter} isLoading={isLoading} />}
             {activeTab === 'crop' && <CropPanel onApplyCrop={handleApplyCrop} onSetAspect={setAspect} isLoading={isLoading} isCropping={!!completedCrop} />}
@@ -412,11 +473,13 @@ const EditorPage: React.FC = () => {
                   const r = e.currentTarget.getBoundingClientRect();
                   setEditHotspot({ x: Math.round((e.clientX - r.left) * (e.currentTarget.naturalWidth / e.currentTarget.clientWidth)), y: Math.round((e.clientY - r.top) * (e.currentTarget.naturalHeight / e.currentTarget.clientHeight)) });
                 }} draggable={false} style={{ filter: isComparing ? 'none' : currentFiltersString }} className={`relative z-10 max-w-full max-h-[85vh] w-auto h-auto object-contain transition-all duration-300 ${isComparing ? 'opacity-0' : 'opacity-100'}`} />
-                {posterText && (
+                
+                {posterText && !isComparing && (
                   <div className="absolute inset-0 p-4 flex z-20 pointer-events-none" style={{ justifyContent: textAlign, alignItems: 'center' }}>
                      <span style={{ color: textIsStroke ? 'transparent' : textColor, WebkitTextStroke: textIsStroke ? `2px ${textColor}` : 'none', fontSize: textSize, fontWeight: textWeight, fontFamily: fontFamily, letterSpacing: `${letterSpacing}em`, lineHeight, opacity: textOpacity, position: 'absolute', left: `${textX}%`, top: `${textY}%`, transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, textAlign, textShadow: glowAmount > 0 ? `0 0 ${glowAmount}px ${textColor}` : 'none' }} className="uppercase italic whitespace-pre-wrap transition-all duration-300">{posterText}</span>
                   </div>
                 )}
+                
                 {textBehind && subjectCutoutUrl && !isComparing && <img src={subjectCutoutUrl} alt="Subject Overlay" style={{ filter: currentFiltersString }} className="absolute inset-0 z-30 max-w-full max-h-[85vh] w-auto h-auto object-contain mx-auto pointer-events-none" />}
                 {isComparing && originalImageUrl && <img src={originalImageUrl} alt="Original" className="absolute inset-0 z-50 max-w-full max-h-[85vh] w-auto h-auto object-contain mx-auto" />}
               </div>
@@ -430,13 +493,31 @@ const EditorPage: React.FC = () => {
 
 const StartScreenRoute: React.FC = () => {
   const { setHistory, setHistoryIndex } = useImageState();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
-  const handleImageUpload = (files: FileList | null) => {
+  const handleImageUpload = async (files: FileList | null) => {
     if (files && files[0]) {
-      setHistory([files[0]]);
+      const file = files[0];
+      setHistory([file]);
       setHistoryIndex(0);
       navigate("/editor");
+
+      // Persistence Layer for uploads
+      if (user) {
+        try {
+          const url = await uploadImage(file, STORAGE_PATHS.USER_UPLOADS(user.uid));
+          await saveImageMetadata({
+            userId: user.uid,
+            originalUrl: url,
+            fileName: file.name,
+            type: 'upload',
+            timestamp: Date.now()
+          });
+        } catch (err) {
+          console.error("Upload persistence failed", err);
+        }
+      }
     }
   };
 
@@ -453,15 +534,18 @@ const App: React.FC = () => {
   };
 
   return (
-    <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor }}>
-      <HashRouter>
-        <Routes>
-          <Route index element={<StartScreenRoute />} />
-          <Route path="editor" element={<EditorPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </HashRouter>
-    </ImageContext.Provider>
+    <ToastProvider>
+      <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor }}>
+        <HashRouter>
+          <Routes>
+            <Route index element={<StartScreenRoute />} />
+            <Route path="auth" element={<AuthPage />} />
+            <Route path="editor" element={<EditorPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </HashRouter>
+      </ImageContext.Provider>
+    </ToastProvider>
   );
 };
 

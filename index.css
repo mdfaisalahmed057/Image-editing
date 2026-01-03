@@ -54,6 +54,20 @@
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: #7CFF4E;
   }
+
+  @keyframes float {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    50% { opacity: 0.5; }
+    100% { transform: translateY(-100vh) translateX(20px); opacity: 0; }
+  }
+
+  .particle {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: float linear infinite;
+  }
 }
 
 html {
