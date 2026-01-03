@@ -2,12 +2,12 @@ import { initializeApp, getApp, getApps } from "firebase/app";
 import type { FirebaseApp } from "firebase/app";
 
 const firebaseConfig = {
-  apiKey: process.env.VITE_FIREBASE_API_KEY,
-  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.VITE_FIREBASE_APP_ID
+  apiKey: "AIzaSyBzQLHDxsG96BBWF3__P5Ks50Mg0FC-JVw",
+  authDomain: "imageediting-61bda.firebaseapp.com",
+  projectId:"imageediting-61bda",
+  storageBucket:"imageediting-61bda.firebasestorage.app",
+  messagingSenderId: "1012998002210",
+  appId: "1:1012998002210:web:8c9df8f8a74087d4f81c7b "
 };
 
 const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
