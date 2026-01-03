@@ -142,7 +142,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         onTouchMove={handleMove}
       >
         <div className="absolute inset-0">
-          <img src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop" className="comparison-image" alt="After" />
+          <img src="assets\pixshop-export.png" className="comparison-image" alt="After" />
           <div className="absolute inset-0 bg-dark/20 flex items-center justify-end pr-20 pointer-events-none">
             <div className="flex flex-col items-end gap-4">
               <span className="text-accent text-[11px] font-black tracking-[0.4em] uppercase">Edited with PhotonForge</span>
@@ -152,7 +152,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         </div>
 
         <div className="absolute inset-0 z-10 border-r border-accent/30 overflow-hidden" style={{ width: `${sliderPos}%` }}>
-          <img src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop&grayscale=1" className="comparison-image h-full w-[100vw]" style={{ width: `calc(100vw)` }} alt="Before" />
+          <img src="assets\quit_strength.jpg" className="comparison-image h-full w-[100vw]" style={{ width: `calc(100vw)` }} alt="Before" />
           <div className="absolute inset-0 bg-dark/40 flex items-center pl-20 pointer-events-none">
             <div className="flex flex-col items-start gap-4">
               <span className="text-zinc-500 text-[11px] font-black tracking-[0.4em] uppercase">Original Raw File</span>
