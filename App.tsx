@@ -89,9 +89,11 @@ const EditorPage: React.FC = () => {
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
   const [isDraggingText, setIsDraggingText] = useState(false);
+  const [isDraggingText, setIsDraggingText] = useState(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const textDragOffset = useRef({ x: 0, y: 0 });
 
+  // --- Typography State ---
   const [posterText, setPosterText] = useState('');
   const [fontFamily, setFontFamily] = useState('Bebas Neue');
   const [textColor, setTextColor] = useState('#FFFFFF');
@@ -109,7 +111,14 @@ const EditorPage: React.FC = () => {
   const [letterSpacing, setLetterSpacing] = useState('0');
   const [lineHeight, setLetterHeight] = useState('1');
   const [rotation, setRotation] = useState(0);
-  const [glowAmount, setGlowAmount] = useState(0);
+  
+  // Advanced Effects
+  const [shadowColor, setShadowColor] = useState('#000000');
+  const [shadowBlur, setShadowBlur] = useState(0);
+  const [shadowOffsetX, setShadowOffsetX] = useState(0);
+  const [shadowOffsetY, setShadowOffsetY] = useState(0);
+  const [strokeColor, setStrokeColor] = useState('#FFFFFF');
+  const [strokeWidth, setStrokeWidth] = useState(0);
 
   const [crop, setCrop] = useState<Crop>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
@@ -165,7 +174,15 @@ const EditorPage: React.FC = () => {
       setTextX(Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)));
       setTextY(Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y)));
     }
-  }, [isResizing, isDraggingCanvas, isDraggingText]);
+
+    if (isDraggingText && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+      const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+      setTextX(Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)));
+      setTextY(Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y)));
+    }
+  }, [isResizing, isDraggingCanvas, isDraggingText, isDraggingText]);
 
   const handleMouseUp = useCallback(() => {
     setIsResizing(false);
@@ -360,12 +377,26 @@ const EditorPage: React.FC = () => {
       ctx.font = `${textWeight} ${realFontSize * scaleFactor}px "${fontFamily}"`;
       ctx.textAlign = textAlign;
       ctx.textBaseline = 'middle';
+
+      // Advanced Shadow Export
+      if (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0) {
+        ctx.shadowColor = shadowColor;
+        ctx.shadowBlur = shadowBlur * scaleFactor;
+        ctx.shadowOffsetX = shadowOffsetX * scaleFactor;
+        ctx.shadowOffsetY = shadowOffsetY * scaleFactor;
+      }
+
       if (textIsStroke) {
         ctx.strokeStyle = textColor;
         ctx.lineWidth = 2 * scaleFactor;
         ctx.strokeText(posterText, 0, 0);
       } else {
-        if (glowAmount > 0) { ctx.shadowBlur = glowAmount * scaleFactor; ctx.shadowColor = textColor; }
+        // Handle custom outline if set
+        if (strokeWidth > 0) {
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = strokeWidth * scaleFactor;
+            ctx.strokeText(posterText, 0, 0);
+        }
         ctx.fillStyle = textColor;
         ctx.fillText(posterText, 0, 0);
       }
@@ -461,7 +492,33 @@ const EditorPage: React.FC = () => {
           <div className="flex-grow p-4 overflow-y-auto custom-scrollbar">
             {activeTab === 'imagine' && <ImaginePanel onImagine={handleImagine} isLoading={isLoading} />}
             {activeTab === 'laboratory' && <ApparelPanel onApply={handleApparelApply} onRetouch={handleRetouch} isHotspotSet={!!editHotspot} isLoading={isLoading} />}
-            {activeTab === 'text' && <TypographyPanel text={posterText} setText={setPosterText} fontFamily={fontFamily} setFontFamily={setFontFamily} color={textColor} setColor={setTextColor} size={textSize} setSize={setTextSize} scaleX={textScaleX} setScaleX={setTextScaleX} scaleY={textScaleY} setScaleY={setTextScaleY} weight={textWeight} setWeight={setTextWeight} isStroke={textIsStroke} setIsStroke={setTextIsStroke} opacity={textOpacity} setOpacity={setTextOpacity} x={textX} setX={setTextX} y={textY} setY={setTextY} align={textAlign} setAlign={setTextAlign} behind={textBehind} setBehind={setTextBehind} letterSpacing={letterSpacing} setLetterSpacing={setLetterSpacing} lineHeight={lineHeight} setLineHeight={setLetterHeight} rotation={rotation} setRotation={setRotation} glowAmount={glowAmount} setGlowAmount={setGlowAmount} onExtractSubject={handleExtractSubject} hasSubjectCutout={!!subjectCutoutUrl} />}
+            {activeTab === 'text' && (
+              <TypographyPanel 
+                text={posterText} setText={setPosterText} 
+                fontFamily={fontFamily} setFontFamily={setFontFamily} 
+                color={textColor} setColor={setTextColor} 
+                size={textSize} setSize={setTextSize} 
+                scaleX={textScaleX} setScaleX={setTextScaleX} 
+                scaleY={textScaleY} setScaleY={setTextScaleY} 
+                weight={textWeight} setWeight={setTextWeight} 
+                isStroke={textIsStroke} setIsStroke={setTextIsStroke} 
+                opacity={textOpacity} setOpacity={setTextOpacity} 
+                x={textX} setX={setTextX} 
+                y={textY} setY={setTextY} 
+                align={textAlign} setAlign={setTextAlign} 
+                behind={textBehind} setBehind={setTextBehind} 
+                letterSpacing={letterSpacing} setLetterSpacing={setLetterSpacing} 
+                lineHeight={lineHeight} setLineHeight={setLetterHeight} 
+                rotation={rotation} setRotation={setRotation} 
+                shadowColor={shadowColor} setShadowColor={setShadowColor}
+                shadowBlur={shadowBlur} setShadowBlur={setShadowBlur}
+                shadowOffsetX={shadowOffsetX} setShadowOffsetX={setShadowOffsetX}
+                shadowOffsetY={shadowOffsetY} setShadowOffsetY={setShadowOffsetY}
+                strokeColor={strokeColor} setStrokeColor={setStrokeColor}
+                strokeWidth={strokeWidth} setStrokeWidth={setStrokeWidth}
+                onExtractSubject={handleExtractSubject} hasSubjectCutout={!!subjectCutoutUrl} 
+              />
+            )}
             {activeTab === 'adjust' && <AdjustmentPanel onApplyAdjustment={handleApplyAdjustment} isLoading={isLoading} nativeFilters={nativeFilters} setNativeFilters={setNativeFilters} onCommitNativeFilters={handleCommitNativeFilters} />}
             {activeTab === 'filters' && <FilterPanel onApplyFilter={handleApplyFilter} isLoading={isLoading} />}
             {activeTab === 'crop' && <CropPanel onApplyCrop={handleApplyCrop} onSetAspect={setAspect} isLoading={isLoading} isCropping={!!completedCrop} />}
@@ -490,55 +547,8 @@ const EditorPage: React.FC = () => {
                 }} draggable={false} style={{ filter: isComparing ? 'none' : currentFiltersString }} className={`relative z-10 max-w-full max-h-[85vh] w-auto h-auto object-contain transition-all duration-300 ${isComparing ? 'opacity-0' : 'opacity-100'}`} />
                 
                 {posterText && !isComparing && (
-                  <div 
-                    className="absolute inset-0 flex z-20 overflow-hidden" 
-                    onMouseDown={(e) => {
-                       if (activeTab === 'text') {
-                          e.stopPropagation();
-                          const rect = canvasRef.current!.getBoundingClientRect();
-                          const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
-                          const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
-                          // Set offset from text center to prevent jumping
-                          textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY };
-                          setIsDraggingText(true);
-                       } else {
-                          dragStartPos.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
-                          setIsDraggingCanvas(true);
-                       }
-                    }}
-                  >
-                     <span 
-                        style={{ 
-                           color: textIsStroke ? 'transparent' : textColor, 
-                           WebkitTextStroke: textIsStroke ? `2px ${textColor}` : 'none', 
-                           fontSize: textSize, 
-                           fontWeight: textWeight, 
-                           fontFamily: fontFamily, 
-                           letterSpacing: `${letterSpacing}em`, 
-                           lineHeight, 
-                           opacity: textOpacity, 
-                           position: 'absolute', 
-                           left: `${textX}%`, 
-                           top: `${textY}%`, 
-                           transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, 
-                           textAlign, 
-                           textShadow: glowAmount > 0 ? `0 0 ${glowAmount}px ${textColor}` : 'none',
-                           cursor: activeTab === 'text' ? (isDraggingText ? 'grabbing' : 'grab') : 'default'
-                        }} 
-                        className="uppercase italic whitespace-pre-wrap transition-shadow duration-300 select-none pointer-events-auto active:scale-[1.02]"
-                        onMouseDown={(e) => {
-                          if (activeTab === 'text') {
-                             e.stopPropagation();
-                             const rect = canvasRef.current!.getBoundingClientRect();
-                             const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
-                             const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
-                             textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY };
-                             setIsDraggingText(true);
-                          }
-                        }}
-                      >
-                        {posterText}
-                      </span>
+                  <div className="absolute inset-0 p-4 flex z-20 pointer-events-none" style={{ justifyContent: textAlign, alignItems: 'center' }}>
+                     <span style={{ color: textIsStroke ? 'transparent' : textColor, WebkitTextStroke: textIsStroke ? `2px ${textColor}` : 'none', fontSize: textSize, fontWeight: textWeight, fontFamily: fontFamily, letterSpacing: `${letterSpacing}em`, lineHeight, opacity: textOpacity, position: 'absolute', left: `${textX}%`, top: `${textY}%`, transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, textAlign, textShadow: glowAmount > 0 ? `0 0 ${glowAmount}px ${textColor}` : 'none' }} className="uppercase italic whitespace-pre-wrap transition-all duration-300">{posterText}</span>
                   </div>
                 )}
                 

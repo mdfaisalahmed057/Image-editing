@@ -1,8 +1,16 @@
+
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useToast } from './Toast';
-import { login, signup, resetPassword, loginWithGoogle } from './services/firebase/authService';
+import { 
+  login, 
+  signup, 
+  resetPassword, 
+  loginWithGoogle, 
+  sendMagicLink, 
+  completeMagicLinkSignIn 
+} from './services/firebase/authService';
 
 type AuthView = 'login' | 'signup' | 'forgot';
 
@@ -50,8 +58,25 @@ const AuthPage: React.FC = () => {
   const [view, setView] = useState<AuthView>('login');
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
-  const { register, handleSubmit, formState: { errors } } = useForm();
+  const { register, handleSubmit, getValues, formState: { errors } } = useForm();
+
+  // Detect and handle Magic Link sign-in on mount
+  useEffect(() => {
+    const checkLink = async () => {
+      try {
+        const user = await completeMagicLinkSignIn();
+        if (user) {
+          showToast('Authentication Link Verified');
+          navigate('/editor');
+        }
+      } catch (err: any) {
+        showToast(err.message, 'error');
+      }
+    };
+    checkLink();
+  }, [navigate, showToast]);
 
   const handleGoogleAuth = async () => {
     try {
@@ -59,6 +84,23 @@ const AuthPage: React.FC = () => {
       await loginWithGoogle();
       showToast('Authenticated via Google Cluster');
       navigate('/editor');
+    } catch (err: any) {
+      showToast(err.message, 'error');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleMagicLinkRequest = async () => {
+    const email = getValues('email');
+    if (!email) {
+      showToast('Please enter an email address first', 'info');
+      return;
+    }
+    try {
+      setIsBusy(true);
+      await sendMagicLink(email);
+      showToast('Magic Link Sent. Check your inbox.', 'info');
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
@@ -150,6 +192,8 @@ const AuthPage: React.FC = () => {
                     )}
                   </div>
                   <input
+                    // Fix: We are inside a block where view is already narrowed to "login" | "signup".
+                    // Comparing it to "forgot" is redundant and causes TypeScript overlap errors.
                     {...register('password', { required: true })}
                     type="password"
                     className="w-full bg-[#0A0A0A] border border-white/10 p-4 text-sm font-bold uppercase tracking-widest focus:border-accent outline-none transition-all placeholder:text-zinc-800"
@@ -158,16 +202,28 @@ const AuthPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 pt-4">
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="w-full py-5 bg-accent text-black font-black uppercase tracking-[0.3em] hover:bg-white transition-all shadow-2xl shadow-accent/10 mt-2 active:scale-95 disabled:opacity-50"
+                  className="w-full py-5 bg-accent text-black font-black uppercase tracking-[0.3em] hover:bg-white transition-all shadow-2xl shadow-accent/10 active:scale-95 disabled:opacity-50"
                 >
-                  {isBusy ? 'Processing...' : (view === 'login' ? 'Initiate Session' : view === 'signup' ? 'Create Workstation' : 'Verify Identity')}
+                  {isBusy ? 'Processing...' : (view === 'login' ? 'Initiate Session' : view === 'signup' ? 'Create Workstation' : 'Reset Password')}
                 </button>
 
-                {view !== 'forgot' && (
+                {view === 'login' && (
+                  <button
+                    type="button"
+                    onClick={handleMagicLinkRequest}
+                    disabled={isBusy}
+                    className="w-full py-4 border border-accent/20 bg-accent/5 text-accent font-black uppercase tracking-[0.2em] hover:bg-accent hover:text-black transition-all text-[10px] flex items-center justify-center gap-3 disabled:opacity-50"
+                  >
+                    Send Magic Link
+                  </button>
+                )}
+
+                {/* Explicitly check for 'login' or 'signup' states to prevent TypeScript narrowing overlap errors when comparing 'view !== forgot' */}
+                {(view === 'login' || view === 'signup') && (
                   <button
                     type="button"
                     onClick={handleGoogleAuth}
