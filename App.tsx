@@ -88,7 +88,9 @@ const EditorPage: React.FC = () => {
   const [isResizing, setIsResizing] = useState(false);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
+  const [isDraggingText, setIsDraggingText] = useState(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
+  const textDragOffset = useRef({ x: 0, y: 0 });
 
   const [posterText, setPosterText] = useState('');
   const [fontFamily, setFontFamily] = useState('Bebas Neue');
@@ -145,21 +147,34 @@ const EditorPage: React.FC = () => {
       const newWidth = Math.max(320, Math.min(e.clientX, window.innerWidth * 0.6));
       setSidebarWidth(newWidth);
     }
+    
     if (isDraggingCanvas) {
       setPanOffset({
         x: e.clientX - dragStartPos.current.x,
         y: e.clientY - dragStartPos.current.y
       });
     }
-  }, [isResizing, isDraggingCanvas]);
+
+    if (isDraggingText && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      // Calculate current mouse pos as percentage within the canvas
+      const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+      const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+      
+      // Update text position maintaining the grab offset for smoothness
+      setTextX(Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)));
+      setTextY(Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y)));
+    }
+  }, [isResizing, isDraggingCanvas, isDraggingText]);
 
   const handleMouseUp = useCallback(() => {
     setIsResizing(false);
     setIsDraggingCanvas(false);
+    setIsDraggingText(false);
   }, []);
 
   useEffect(() => {
-    if (isResizing || isDraggingCanvas) {
+    if (isResizing || isDraggingCanvas || isDraggingText) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
     }
@@ -167,7 +182,7 @@ const EditorPage: React.FC = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isResizing, isDraggingCanvas, handleMouseMove, handleMouseUp]);
+  }, [isResizing, isDraggingCanvas, isDraggingText, handleMouseMove, handleMouseUp]);
 
   const addImageToHistory = useCallback(async (newImageFile: File, type: 'upload' | 'edited' | 'imagine' = 'edited', prompt?: string) => {
     const newHistory = history.slice(0, historyIndex + 1);
@@ -175,7 +190,6 @@ const EditorPage: React.FC = () => {
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
 
-    // Persistence Layer
     if (user) {
       try {
         const path = type === 'upload' ? STORAGE_PATHS.USER_UPLOADS(user.uid) : STORAGE_PATHS.USER_EDITS(user.uid);
@@ -456,6 +470,7 @@ const EditorPage: React.FC = () => {
 
         <main 
           onMouseDown={(e) => {
+            if (activeTab === 'text') return; // Handled by text specifically
             dragStartPos.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
             setIsDraggingCanvas(true);
           }} 
@@ -475,8 +490,55 @@ const EditorPage: React.FC = () => {
                 }} draggable={false} style={{ filter: isComparing ? 'none' : currentFiltersString }} className={`relative z-10 max-w-full max-h-[85vh] w-auto h-auto object-contain transition-all duration-300 ${isComparing ? 'opacity-0' : 'opacity-100'}`} />
                 
                 {posterText && !isComparing && (
-                  <div className="absolute inset-0 p-4 flex z-20 pointer-events-none" style={{ justifyContent: textAlign, alignItems: 'center' }}>
-                     <span style={{ color: textIsStroke ? 'transparent' : textColor, WebkitTextStroke: textIsStroke ? `2px ${textColor}` : 'none', fontSize: textSize, fontWeight: textWeight, fontFamily: fontFamily, letterSpacing: `${letterSpacing}em`, lineHeight, opacity: textOpacity, position: 'absolute', left: `${textX}%`, top: `${textY}%`, transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, textAlign, textShadow: glowAmount > 0 ? `0 0 ${glowAmount}px ${textColor}` : 'none' }} className="uppercase italic whitespace-pre-wrap transition-all duration-300">{posterText}</span>
+                  <div 
+                    className="absolute inset-0 flex z-20 overflow-hidden" 
+                    onMouseDown={(e) => {
+                       if (activeTab === 'text') {
+                          e.stopPropagation();
+                          const rect = canvasRef.current!.getBoundingClientRect();
+                          const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+                          const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+                          // Set offset from text center to prevent jumping
+                          textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY };
+                          setIsDraggingText(true);
+                       } else {
+                          dragStartPos.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
+                          setIsDraggingCanvas(true);
+                       }
+                    }}
+                  >
+                     <span 
+                        style={{ 
+                           color: textIsStroke ? 'transparent' : textColor, 
+                           WebkitTextStroke: textIsStroke ? `2px ${textColor}` : 'none', 
+                           fontSize: textSize, 
+                           fontWeight: textWeight, 
+                           fontFamily: fontFamily, 
+                           letterSpacing: `${letterSpacing}em`, 
+                           lineHeight, 
+                           opacity: textOpacity, 
+                           position: 'absolute', 
+                           left: `${textX}%`, 
+                           top: `${textY}%`, 
+                           transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, 
+                           textAlign, 
+                           textShadow: glowAmount > 0 ? `0 0 ${glowAmount}px ${textColor}` : 'none',
+                           cursor: activeTab === 'text' ? (isDraggingText ? 'grabbing' : 'grab') : 'default'
+                        }} 
+                        className="uppercase italic whitespace-pre-wrap transition-shadow duration-300 select-none pointer-events-auto active:scale-[1.02]"
+                        onMouseDown={(e) => {
+                          if (activeTab === 'text') {
+                             e.stopPropagation();
+                             const rect = canvasRef.current!.getBoundingClientRect();
+                             const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+                             const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+                             textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY };
+                             setIsDraggingText(true);
+                          }
+                        }}
+                      >
+                        {posterText}
+                      </span>
                   </div>
                 )}
                 
@@ -503,7 +565,6 @@ const StartScreenRoute: React.FC = () => {
       setHistoryIndex(0);
       navigate("/editor");
 
-      // Persistence Layer for uploads
       if (user) {
         try {
           const url = await uploadImage(file, STORAGE_PATHS.USER_UPLOADS(user.uid));

@@ -145,27 +145,34 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         onMouseMove={handleMove}
         onTouchMove={handleMove}
       >
-        <div className="absolute inset-0">
-          <img src="assets\pixshop-export.png" className="comparison-image" alt="After" />
-          <div className="absolute inset-0 bg-dark/20 flex items-center justify-end pr-20 pointer-events-none">
-            <div className="flex flex-col items-end gap-4">
-              <span className="text-accent text-[11px] font-black tracking-[0.4em] uppercase">Edited with PhotonForge</span>
-              <h1 className="text-7xl md:text-9xl font-bebas italic text-white leading-none text-right">BEYOND<br/>THE SHOT</h1>
-            </div>
+        {/* AFTER IMAGE (Base) */}
+        <div className="absolute inset-0 w-full h-full">
+          <img 
+            src="../assets/pixshop-export.png" 
+            className="w-full h-full object-cover pointer-events-none select-none" 
+            alt="After" 
+            draggable={false}
+          />
+        </div>
+
+        {/* BEFORE IMAGE (Clipped Layer) */}
+        <div 
+          className="absolute inset-y-0 left-0 z-10 border-r-2 border-accent/40 overflow-hidden pointer-events-none select-none" 
+          style={{ width: `${sliderPos}%` }}
+        >
+          <div className="relative h-full w-[100vw]">
+            <img 
+              src="../assets/quit_strength.jpg" 
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" 
+              alt="Before" 
+              draggable={false}
+              style={{ width: '100vw' }}
+            />
           </div>
         </div>
 
-        <div className="absolute inset-0 z-10 border-r border-accent/30 overflow-hidden" style={{ width: `${sliderPos}%` }}>
-          <img src="assets\quit_strength.jpg" className="comparison-image h-full w-[100vw]" style={{ width: `calc(100vw)` }} alt="Before" />
-          <div className="absolute inset-0 bg-dark/40 flex items-center pl-20 pointer-events-none">
-            <div className="flex flex-col items-start gap-4">
-              <span className="text-zinc-500 text-[11px] font-black tracking-[0.4em] uppercase">Original Raw File</span>
-              <h1 className="text-7xl md:text-9xl font-bebas italic text-outline text-zinc-600 leading-none">THE RAW<br/>REALITY</h1>
-            </div>
-          </div>
-        </div>
-
-        <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/50 group" style={{ left: `${sliderPos}%` }}>
+        {/* SLIDER HANDLE */}
+        <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/60 group pointer-events-none" style={{ left: `${sliderPos}%` }}>
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
             <div className="w-14 h-14 bg-accent rounded-full flex items-center justify-center shadow-[0_0_40px_rgba(124,255,78,0.6)] scale-90 group-hover:scale-100 transition-transform">
               <div className="flex gap-1.5"><div className="w-1 h-3 bg-black rounded-full"></div><div className="w-1 h-3 bg-black rounded-full"></div></div>
