@@ -145,7 +145,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         onMouseMove={handleMove}
         onTouchMove={handleMove}
       >
-<<<<<<< HEAD
         <div className="absolute inset-0">
           <img src="assets\pixshop-export.png" className="comparison-image" alt="After" />
           <div className="absolute inset-0 bg-dark/20 flex items-center justify-end pr-20 pointer-events-none">
@@ -167,36 +166,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         </div>
 
         <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/50 group" style={{ left: `${sliderPos}%` }}>
-=======
-        {/* AFTER IMAGE (Base) */}
-        <div className="absolute inset-0 w-full h-full">
-          <img 
-            src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop" 
-            className="w-full h-full object-cover pointer-events-none select-none" 
-            alt="After" 
-            draggable={false}
-          />
-        </div>
-
-        {/* BEFORE IMAGE (Clipped Layer) */}
-        <div 
-          className="absolute inset-y-0 left-0 z-10 border-r-2 border-accent/40 overflow-hidden pointer-events-none select-none" 
-          style={{ width: `${sliderPos}%` }}
-        >
-          <div className="relative h-full w-[100vw]">
-            <img 
-              src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop&grayscale=1" 
-              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" 
-              alt="Before" 
-              draggable={false}
-              style={{ width: '100vw' }}
-            />
-          </div>
-        </div>
-
-        {/* SLIDER HANDLE */}
-        <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/60 group pointer-events-none" style={{ left: `${sliderPos}%` }}>
->>>>>>> f1f81f6aefa01c4d2b3a3b166d27ad3cbfe8e94b
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
             <div className="w-14 h-14 bg-accent rounded-full flex items-center justify-center shadow-[0_0_40px_rgba(124,255,78,0.6)] scale-90 group-hover:scale-100 transition-transform">
               <div className="flex gap-1.5"><div className="w-1 h-3 bg-black rounded-full"></div><div className="w-1 h-3 bg-black rounded-full"></div></div>
