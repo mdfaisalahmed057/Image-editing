@@ -17,6 +17,7 @@ import CropPanel from './components/CropPanel';
 import ImaginePanel from './components/ImaginePanel';
 import TypographyPanel from './components/TypographyPanel';
 import ApparelPanel from './components/ApparelPanel';
+import TutorialOverlay from './components/TutorialOverlay';
 import { 
   UndoIcon, RedoIcon, EyeIcon, PaletteIcon, 
   SunIcon, CropIcon, ImageIcon, ChevronUpIcon, 
@@ -79,6 +80,7 @@ const EditorPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('laboratory');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isComparing, setIsComparing] = useState<boolean>(false);
+  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
   
   const [nativeFilters, setNativeFilters] = useState<NativeFilters>({
     brightness: 100, contrast: 100, saturate: 100, exposure: 100
@@ -88,7 +90,6 @@ const EditorPage: React.FC = () => {
   const [isResizing, setIsResizing] = useState(false);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
-  const [isDraggingText, setIsDraggingText] = useState(false);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const textDragOffset = useRef({ x: 0, y: 0 });
@@ -151,6 +152,15 @@ const EditorPage: React.FC = () => {
     }
   }, [originalImage]);
 
+  // Initial Tutorial Check - Only trigger automatically for completely new users
+  useEffect(() => {
+    const completed = localStorage.getItem('pf_tutorial_completed');
+    if (!completed) {
+      const timer = setTimeout(() => setIsTutorialOpen(true), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (isResizing) {
       const newWidth = Math.max(320, Math.min(e.clientX, window.innerWidth * 0.6));
@@ -166,23 +176,12 @@ const EditorPage: React.FC = () => {
 
     if (isDraggingText && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
-      // Calculate current mouse pos as percentage within the canvas
-      const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
-      const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
-      
-      // Update text position maintaining the grab offset for smoothness
-      setTextX(Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)));
-      setTextY(Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y)));
-    }
-
-    if (isDraggingText && canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
       const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
       const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
       setTextX(Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)));
       setTextY(Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y)));
     }
-  }, [isResizing, isDraggingCanvas, isDraggingText, isDraggingText]);
+  }, [isResizing, isDraggingCanvas, isDraggingText]);
 
   const handleMouseUp = useCallback(() => {
     setIsResizing(false);
@@ -437,6 +436,8 @@ const EditorPage: React.FC = () => {
   return (
     <div className={`fixed inset-0 flex flex-col bg-black text-gray-100 overflow-hidden animate-fade-in ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
       
+      <TutorialOverlay isOpen={isTutorialOpen} onClose={() => setIsTutorialOpen(false)} />
+
       <header className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-[#050608] shrink-0 z-50">
         <div 
           onClick={() => { resetEditor(); navigate("/"); }} 
@@ -448,6 +449,7 @@ const EditorPage: React.FC = () => {
 
         <div className="flex items-center gap-6">
           <button 
+            id="export-button"
             onClick={handleExport}
             className="px-6 py-2 bg-accent text-black text-[10px] font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_0_20px_rgba(124,255,78,0.2)]"
           >
@@ -455,6 +457,12 @@ const EditorPage: React.FC = () => {
           </button>
           
           <div className="flex items-center gap-3 border-l border-white/10 pl-6">
+            <button 
+              onClick={() => setIsTutorialOpen(true)}
+              className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-500 hover:text-accent hover:border-accent transition-all"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
             <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center overflow-hidden cursor-pointer hover:border-accent/50 transition-all">
                <img src={user?.photoURL || `https://ui-avatars.com/api/?name=${user?.displayName || 'User'}&background=111&color=7CFF4E`} alt="Profile" className="w-full h-full object-cover" />
             </div>
@@ -473,7 +481,7 @@ const EditorPage: React.FC = () => {
           </button>
 
           <div className="p-4 border-b border-white/10 flex justify-between items-center bg-black shrink-0">
-            <div className="flex gap-2">
+            <div id="history-controls" className="flex gap-2">
               <button onClick={() => setHistoryIndex(historyIndex - 1)} disabled={!canUndo} className="p-2 bg-zinc-900 hover:bg-[#C8FF00] hover:text-black rounded transition-all disabled:opacity-30"><UndoIcon className="w-5 h-5" /></button>
               <button onClick={() => setHistoryIndex(historyIndex + 1)} disabled={!canRedo} className="p-2 bg-zinc-900 hover:bg-[#C8FF00] hover:text-black rounded transition-all disabled:opacity-30"><RedoIcon className="w-5 h-5" /></button>
             </div>
@@ -482,7 +490,12 @@ const EditorPage: React.FC = () => {
 
           <div className="p-2 grid grid-cols-6 gap-1 shrink-0 overflow-x-auto no-scrollbar border-b border-white/5 bg-black">
             {menuItems.map(item => (
-              <button key={item.id} onClick={() => setActiveTab(item.id as Tab)} className={`flex flex-col items-center justify-center gap-1 py-4 px-1 rounded transition-all min-w-[65px] ${activeTab === item.id ? 'bg-[#C8FF00] text-black font-black' : 'text-zinc-500 hover:text-white'}`}>
+              <button 
+                id={`${item.id}-tab`}
+                key={item.id} 
+                onClick={() => setActiveTab(item.id as Tab)} 
+                className={`flex flex-col items-center justify-center gap-1 py-4 px-1 rounded transition-all min-w-[65px] ${activeTab === item.id ? 'bg-[#C8FF00] text-black font-black' : 'text-zinc-500 hover:text-white'}`}
+              >
                 <item.icon className="w-5 h-5" />
                 <span className="text-[9px] font-black uppercase tracking-tighter">{item.label}</span>
               </button>
@@ -534,7 +547,7 @@ const EditorPage: React.FC = () => {
           className="flex-1 min-w-0 relative flex flex-col items-center justify-center overflow-hidden bg-topo"
         >
           {isLoading && <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm"><MagicLoader message={loadingMessage} /></div>}
-          <div className="relative w-full h-full flex items-center justify-center p-8 transition-transform duration-300" style={{ transform: `translate(${panOffset.x}px, ${panOffset.y}px)` }}>
+          <div id="canvas-area" className="relative w-full h-full flex items-center justify-center p-8 transition-transform duration-300" style={{ transform: `translate(${panOffset.x}px, ${panOffset.y}px)` }}>
             {activeTab === 'crop' ? (
               <ReactCrop crop={crop} onChange={c => setCrop(c)} onComplete={c => setCompletedCrop(c)} aspect={aspect} className="shadow-[0_50px_100px_rgba(0,0,0,0.8)] border border-white/10">
                   <img ref={imgRef} src={currentImageUrl!} alt="Editor" className="max-w-full max-h-[80vh] object-contain" />
@@ -547,8 +560,54 @@ const EditorPage: React.FC = () => {
                 }} draggable={false} style={{ filter: isComparing ? 'none' : currentFiltersString }} className={`relative z-10 max-w-full max-h-[85vh] w-auto h-auto object-contain transition-all duration-300 ${isComparing ? 'opacity-0' : 'opacity-100'}`} />
                 
                 {posterText && !isComparing && (
-                  <div className="absolute inset-0 p-4 flex z-20 pointer-events-none" style={{ justifyContent: textAlign, alignItems: 'center' }}>
-                     <span style={{ color: textIsStroke ? 'transparent' : textColor, WebkitTextStroke: textIsStroke ? `2px ${textColor}` : 'none', fontSize: textSize, fontWeight: textWeight, fontFamily: fontFamily, letterSpacing: `${letterSpacing}em`, lineHeight, opacity: textOpacity, position: 'absolute', left: `${textX}%`, top: `${textY}%`, transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, textAlign, textShadow: glowAmount > 0 ? `0 0 ${glowAmount}px ${textColor}` : 'none' }} className="uppercase italic whitespace-pre-wrap transition-all duration-300">{posterText}</span>
+                  <div 
+                    className="absolute inset-0 flex z-20 overflow-hidden" 
+                    onMouseDown={(e) => {
+                       if (activeTab === 'text') {
+                          e.stopPropagation();
+                          const rect = canvasRef.current!.getBoundingClientRect();
+                          const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+                          const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+                          textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY };
+                          setIsDraggingText(true);
+                       } else {
+                          dragStartPos.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
+                          setIsDraggingCanvas(true);
+                       }
+                    }}
+                  >
+                     <span 
+                        style={{ 
+                           color: textIsStroke ? 'transparent' : textColor, 
+                           WebkitTextStroke: textIsStroke ? `2px ${textColor}` : (strokeWidth > 0 ? `${strokeWidth}px ${strokeColor}` : 'none'), 
+                           fontSize: textSize, 
+                           fontWeight: textWeight, 
+                           fontFamily: fontFamily, 
+                           letterSpacing: `${letterSpacing}em`, 
+                           lineHeight, 
+                           opacity: textOpacity, 
+                           position: 'absolute', 
+                           left: `${textX}%`, 
+                           top: `${textY}%`, 
+                           transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, 
+                           textAlign, 
+                           textShadow: (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0) ? `${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${shadowColor}` : 'none',
+                           cursor: activeTab === 'text' ? (isDraggingText ? 'grabbing' : 'grab') : 'default'
+                        }} 
+                        className="uppercase italic whitespace-pre-wrap transition-shadow duration-300 select-none pointer-events-auto active:scale-[1.02]"
+                        onMouseDown={(e) => {
+                          if (activeTab === 'text') {
+                             e.stopPropagation();
+                             const rect = canvasRef.current!.getBoundingClientRect();
+                             const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+                             const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+                             textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY };
+                             setIsDraggingText(true);
+                          }
+                        }}
+                      >
+                        {posterText}
+                      </span>
                   </div>
                 )}
                 
