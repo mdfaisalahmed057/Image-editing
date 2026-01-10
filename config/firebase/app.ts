@@ -10,6 +10,12 @@ const firebaseConfig = {
   appId: "1:1012998002210:web:8c9df8f8a74087d4f81c7b "
 };
 
-const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+// Singleton pattern for Firebase initialization
+let app: FirebaseApp;
+if (!getApps().length) {
+  app = initializeApp(firebaseConfig);
+} else {
+  app = getApp();
+}
 
 export default app;

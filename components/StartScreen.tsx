@@ -4,6 +4,7 @@ import { UploadIcon } from './icons';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useNavigate } from 'react-router-dom';
+import type { ImageMetadata } from '../types/index';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -11,9 +12,12 @@ if (typeof window !== 'undefined') {
 
 interface StartScreenProps {
   onFileSelect: (files: FileList | null) => void;
+  recentAssets?: ImageMetadata[];
+  onSelectAsset?: (asset: ImageMetadata) => void;
+  isLoadingAssets?: boolean;
 }
 
-const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
+const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = [], onSelectAsset, isLoadingAssets = false }) => {
   const [sliderPos, setSliderPos] = useState(50);
   const isDragging = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -50,7 +54,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      // Workflow Animation
       if (workflowRef.current) {
         gsap.fromTo(workflowRef.current.querySelector('.workflow-content'),
           { y: 50, opacity: 0 },
@@ -77,7 +80,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         );
       }
 
-      // Social Cards Animation
       const cards = Array.from(socialCardsRef.current?.children || []);
       if (cards.length > 0) {
         gsap.fromTo(cards, 
@@ -94,7 +96,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         );
       }
 
-      // Pricing Cards Animation
       if (pricingRef.current) {
         const pricingCards = pricingRef.current.querySelectorAll('.pricing-card');
         gsap.fromTo(pricingCards, 
@@ -145,24 +146,22 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         onMouseMove={handleMove}
         onTouchMove={handleMove}
       >
-        {/* AFTER IMAGE (Base) */}
         <div className="absolute inset-0 w-full h-full">
-          <img  
-            src="../assets/pixshop-export.png" 
+          <img 
+            src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop" 
             className="w-full h-full object-cover pointer-events-none select-none" 
             alt="After" 
             draggable={false}
           />
         </div>
 
-        {/* BEFORE IMAGE (Clipped Layer) */}
         <div 
           className="absolute inset-y-0 left-0 z-10 border-r-2 border-accent/40 overflow-hidden pointer-events-none select-none" 
           style={{ width: `${sliderPos}%` }}
         >
           <div className="relative h-full w-[100vw]">
             <img 
-              src="../assets/quit_strength.jpg" 
+              src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop&grayscale=1" 
               className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" 
               alt="Before" 
               draggable={false}
@@ -171,7 +170,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
           </div>
         </div>
 
-        {/* SLIDER HANDLE */}
         <div className="absolute top-0 bottom-0 z-20 w-1 bg-accent/60 group pointer-events-none" style={{ left: `${sliderPos}%` }}>
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
             <div className="w-14 h-14 bg-accent rounded-full flex items-center justify-center shadow-[0_0_40px_rgba(124,255,78,0.6)] scale-90 group-hover:scale-100 transition-transform">
@@ -180,7 +178,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
           </div>
         </div>
 
-        {/* FLOATING ACTION BUTTON */}
         <div className="absolute bottom-12 right-12 z-50">
           <button 
             onClick={handleUploadClick}
@@ -202,6 +199,41 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
           </button>
         </div>
       </section>
+
+      {/* CLOUD ASSETS SECTION */}
+      {recentAssets.length > 0 && (
+        <section className="py-24 px-8 bg-zinc-950/50 border-t border-white/5 relative z-30">
+          <div className="max-w-[1440px] mx-auto">
+            <div className="flex justify-between items-end mb-12">
+              <div>
+                <span className="text-accent text-[9px] font-black tracking-[0.4em] uppercase mb-3 block">Cloud Storage</span>
+                <h2 className="text-4xl md:text-5xl font-bebas italic text-white uppercase tracking-tighter">Recent Forge Assets</h2>
+              </div>
+              <button onClick={() => navigate('/editor')} className="text-[10px] font-black text-zinc-500 uppercase tracking-widest hover:text-accent transition-colors">View All Archive</button>
+            </div>
+            
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
+              {recentAssets.slice(0, 6).map((asset) => (
+                <div 
+                  key={asset.id} 
+                  onClick={() => onSelectAsset?.(asset)}
+                  className="group relative aspect-[3/4] bg-zinc-900 rounded-2xl overflow-hidden border border-white/5 cursor-pointer hover:border-accent/40 transition-all"
+                >
+                  <img src={asset.originalUrl} alt={asset.fileName} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <p className="text-[8px] font-black text-accent uppercase tracking-widest mb-1">{asset.type}</p>
+                    <p className="text-[10px] font-bold text-white truncate uppercase tracking-tighter">{asset.fileName}</p>
+                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-accent/10 backdrop-blur-sm">
+                    <span className="px-4 py-2 bg-accent text-black text-[9px] font-black uppercase tracking-widest rounded-full">Restore Work</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* HOW IT WORKS / WORKFLOW SECTION */}
       <section id="workflow" ref={workflowRef} className="bg-[#050608] py-40 px-6 overflow-hidden">

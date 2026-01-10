@@ -17,7 +17,6 @@ import CropPanel from './components/CropPanel';
 import ImaginePanel from './components/ImaginePanel';
 import TypographyPanel from './components/TypographyPanel';
 import ApparelPanel from './components/ApparelPanel';
-import TutorialOverlay from './components/TutorialOverlay';
 import { 
   UndoIcon, RedoIcon, EyeIcon, PaletteIcon, 
   SunIcon, CropIcon, ImageIcon, ChevronUpIcon, 
@@ -28,16 +27,19 @@ import AuthPage from './components/AuthPage';
 import { ToastProvider, useToast } from './components/Toast';
 import { useAuth } from './hooks/useAuth';
 import { uploadImage } from './services/firebase/storageService';
-import { saveImageMetadata, logInteraction } from './services/firebase/dbService';
+import { saveImageMetadata, logInteraction, getUserImages } from './services/firebase/dbService';
 import { STORAGE_PATHS } from './schema/appSchema';
+import type { ImageMetadata } from './types/index';
 
 // --- Context for Image State ---
 interface ImageContextType {
-  history: File[];
+  history: (File | string)[];
   historyIndex: number;
-  setHistory: React.Dispatch<React.SetStateAction<File[]>>;
+  setHistory: React.Dispatch<React.SetStateAction<(File | string)[]>>;
   setHistoryIndex: React.Dispatch<React.SetStateAction<number>>;
   resetEditor: () => void;
+  isSyncing: boolean;
+  setIsSyncing: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const ImageContext = createContext<ImageContextType | undefined>(undefined);
@@ -68,7 +70,7 @@ interface NativeFilters {
 }
 
 const EditorPage: React.FC = () => {
-  const { history, historyIndex, setHistory, setHistoryIndex, resetEditor } = useImageState();
+  const { history, historyIndex, setHistory, setHistoryIndex, resetEditor, isSyncing, setIsSyncing } = useImageState();
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -80,7 +82,6 @@ const EditorPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('laboratory');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isComparing, setIsComparing] = useState<boolean>(false);
-  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
   
   const [nativeFilters, setNativeFilters] = useState<NativeFilters>({
     brightness: 100, contrast: 100, saturate: 100, exposure: 100
@@ -113,7 +114,6 @@ const EditorPage: React.FC = () => {
   const [lineHeight, setLetterHeight] = useState('1');
   const [rotation, setRotation] = useState(0);
   
-  // Advanced Effects
   const [shadowColor, setShadowColor] = useState('#000000');
   const [shadowBlur, setShadowBlur] = useState(0);
   const [shadowOffsetX, setShadowOffsetX] = useState(0);
@@ -130,36 +130,35 @@ const EditorPage: React.FC = () => {
   const canUndo = historyIndex > 0;
   const canRedo = historyIndex < history.length - 1;
   const currentImage = history[historyIndex] ?? null;
-  const originalImage = history[0] ?? null;
 
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (currentImage) {
-      const url = URL.createObjectURL(currentImage);
-      setCurrentImageUrl(url);
-      setSubjectCutoutUrl(null); 
-      return () => URL.revokeObjectURL(url);
+      if (currentImage instanceof File) {
+        const url = URL.createObjectURL(currentImage);
+        setCurrentImageUrl(url);
+        setSubjectCutoutUrl(null); 
+        return () => URL.revokeObjectURL(url);
+      } else {
+        setCurrentImageUrl(currentImage);
+        setSubjectCutoutUrl(null);
+      }
     }
   }, [currentImage]);
   
   useEffect(() => {
-    if (originalImage) {
-      const url = URL.createObjectURL(originalImage);
-      setOriginalImageUrl(url);
-      return () => URL.revokeObjectURL(url);
+    if (history[0]) {
+      if (history[0] instanceof File) {
+        const url = URL.createObjectURL(history[0]);
+        setOriginalImageUrl(url);
+        return () => URL.revokeObjectURL(url);
+      } else {
+        setOriginalImageUrl(history[0]);
+      }
     }
-  }, [originalImage]);
-
-  // Initial Tutorial Check - Only trigger automatically for completely new users
-  useEffect(() => {
-    const completed = localStorage.getItem('pf_tutorial_completed');
-    if (!completed) {
-      const timer = setTimeout(() => setIsTutorialOpen(true), 2000);
-      return () => clearTimeout(timer);
-    }
-  }, []);
+  }, [history]);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (isResizing) {
@@ -207,6 +206,7 @@ const EditorPage: React.FC = () => {
     setHistoryIndex(newHistory.length - 1);
 
     if (user) {
+      setIsSyncing(true);
       try {
         const path = type === 'upload' ? STORAGE_PATHS.USER_UPLOADS(user.uid) : STORAGE_PATHS.USER_EDITS(user.uid);
         const url = await uploadImage(newImageFile, path);
@@ -218,21 +218,25 @@ const EditorPage: React.FC = () => {
           prompt,
           timestamp: Date.now()
         });
+        await logInteraction({ userId: user.uid, type: type === 'upload' ? 'export' : 'imagine', timestamp: Date.now() });
       } catch (err) {
-        console.error("Persistence failed", err);
+        console.error("Cloud Mirroring Failed:", err);
+        showToast("Cloud sync inactive. Progress saved locally.", "info");
+      } finally {
+        setIsSyncing(false);
       }
     }
-  }, [history, historyIndex, setHistory, setHistoryIndex, user]);
+  }, [history, historyIndex, setHistory, setHistoryIndex, user, setIsSyncing, showToast]);
 
   const handleImagine = async (prompt: string) => {
     if (!currentImage) return;
     setIsLoading(true);
     setLoadingMessage('Reimagining Scene...');
     try {
-        const generatedImageUrl = await generateNewImage(prompt, currentImage);
+        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+        const generatedImageUrl = await generateNewImage(prompt, imgToProcess);
         const file = dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`);
         await addImageToHistory(file, 'imagine', prompt);
-        await logInteraction({ userId: user?.uid || 'anon', type: 'imagine', timestamp: Date.now(), metadata: { prompt } });
     } catch (err: any) {
         showToast(err.message, 'error');
     } finally {
@@ -245,11 +249,11 @@ const EditorPage: React.FC = () => {
     setIsLoading(true);
     setLoadingMessage('Neural Retouching...');
     try {
-        const editedImageUrl = await generateEditedImage(currentImage, prompt, editHotspot);
+        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+        const editedImageUrl = await generateEditedImage(imgToProcess, prompt, editHotspot);
         const file = dataURLtoFile(editedImageUrl, `edited-${Date.now()}.png`);
         await addImageToHistory(file, 'edited', prompt);
         setEditHotspot(null);
-        await logInteraction({ userId: user?.uid || 'anon', type: 'retouch', timestamp: Date.now() });
     } catch (err: any) {
         showToast(err.message, 'error');
     } finally {
@@ -262,9 +266,10 @@ const EditorPage: React.FC = () => {
     setIsLoading(true);
     setLoadingMessage(`Composite Fitting...`);
     try {
-        const resultUrl = await generateApparelEdit(currentImage, garments, categories, prompt, editHotspot);
+        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+        const resultUrl = await generateApparelEdit(imgToProcess, garments, categories, prompt, editHotspot);
         const file = dataURLtoFile(resultUrl, `apparel-${Date.now()}.png`);
-        await addImageToHistory(file);
+        await addImageToHistory(file, 'edited', prompt);
         setEditHotspot(null);
     } catch (err: any) {
         showToast(err.message, 'error');
@@ -278,10 +283,10 @@ const EditorPage: React.FC = () => {
     setIsLoading(true);
     setLoadingMessage('Applying Pro Style...');
     try {
-        const filteredImageUrl = await generateFilteredImage(currentImage, filterPrompt);
+        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+        const filteredImageUrl = await generateFilteredImage(imgToProcess, filterPrompt);
         const file = dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`);
         await addImageToHistory(file, 'edited', filterPrompt);
-        await logInteraction({ userId: user?.uid || 'anon', type: 'filter', timestamp: Date.now(), metadata: { filterPrompt } });
     } catch (err: any) {
         showToast(err.message, 'error');
     } finally {
@@ -294,9 +299,10 @@ const EditorPage: React.FC = () => {
     setIsLoading(true);
     setLoadingMessage('Fine-Tuning Visuals...');
     try {
-        const adjustedImageUrl = await generateAdjustedImage(currentImage, adjustmentPrompt);
+        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+        const adjustedImageUrl = await generateAdjustedImage(imgToProcess, adjustmentPrompt);
         const file = dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`);
-        await addImageToHistory(file);
+        await addImageToHistory(file, 'edited', adjustmentPrompt);
     } catch (err: any) {
         showToast(err.message, 'error');
     } finally {
@@ -340,7 +346,8 @@ const EditorPage: React.FC = () => {
     setIsLoading(true);
     setLoadingMessage('U²-Net AI Isolation...');
     try {
-      const blob = await removeBackground(currentImage);
+      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+      const blob = await removeBackground(imgToProcess);
       setSubjectCutoutUrl(URL.createObjectURL(blob));
       setTextBehind(true);
     } catch (err: any) {
@@ -377,7 +384,6 @@ const EditorPage: React.FC = () => {
       ctx.textAlign = textAlign;
       ctx.textBaseline = 'middle';
 
-      // Advanced Shadow Export
       if (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0) {
         ctx.shadowColor = shadowColor;
         ctx.shadowBlur = shadowBlur * scaleFactor;
@@ -390,7 +396,6 @@ const EditorPage: React.FC = () => {
         ctx.lineWidth = 2 * scaleFactor;
         ctx.strokeText(posterText, 0, 0);
       } else {
-        // Handle custom outline if set
         if (strokeWidth > 0) {
             ctx.strokeStyle = strokeColor;
             ctx.lineWidth = strokeWidth * scaleFactor;
@@ -436,8 +441,6 @@ const EditorPage: React.FC = () => {
   return (
     <div className={`fixed inset-0 flex flex-col bg-black text-gray-100 overflow-hidden animate-fade-in ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
       
-      <TutorialOverlay isOpen={isTutorialOpen} onClose={() => setIsTutorialOpen(false)} />
-
       <header className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-[#050608] shrink-0 z-50">
         <div 
           onClick={() => { resetEditor(); navigate("/"); }} 
@@ -448,8 +451,13 @@ const EditorPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-6">
+          {isSyncing && (
+            <div className="flex items-center gap-2 animate-pulse">
+              <div className="w-1.5 h-1.5 bg-accent rounded-full"></div>
+              <span className="text-[8px] font-black uppercase text-accent tracking-widest">Forge Sync Active</span>
+            </div>
+          )}
           <button 
-            id="export-button"
             onClick={handleExport}
             className="px-6 py-2 bg-accent text-black text-[10px] font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_0_20px_rgba(124,255,78,0.2)]"
           >
@@ -457,12 +465,6 @@ const EditorPage: React.FC = () => {
           </button>
           
           <div className="flex items-center gap-3 border-l border-white/10 pl-6">
-            <button 
-              onClick={() => setIsTutorialOpen(true)}
-              className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-500 hover:text-accent hover:border-accent transition-all"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </button>
             <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center overflow-hidden cursor-pointer hover:border-accent/50 transition-all">
                <img src={user?.photoURL || `https://ui-avatars.com/api/?name=${user?.displayName || 'User'}&background=111&color=7CFF4E`} alt="Profile" className="w-full h-full object-cover" />
             </div>
@@ -481,7 +483,7 @@ const EditorPage: React.FC = () => {
           </button>
 
           <div className="p-4 border-b border-white/10 flex justify-between items-center bg-black shrink-0">
-            <div id="history-controls" className="flex gap-2">
+            <div className="flex gap-2">
               <button onClick={() => setHistoryIndex(historyIndex - 1)} disabled={!canUndo} className="p-2 bg-zinc-900 hover:bg-[#C8FF00] hover:text-black rounded transition-all disabled:opacity-30"><UndoIcon className="w-5 h-5" /></button>
               <button onClick={() => setHistoryIndex(historyIndex + 1)} disabled={!canRedo} className="p-2 bg-zinc-900 hover:bg-[#C8FF00] hover:text-black rounded transition-all disabled:opacity-30"><RedoIcon className="w-5 h-5" /></button>
             </div>
@@ -490,12 +492,7 @@ const EditorPage: React.FC = () => {
 
           <div className="p-2 grid grid-cols-6 gap-1 shrink-0 overflow-x-auto no-scrollbar border-b border-white/5 bg-black">
             {menuItems.map(item => (
-              <button 
-                id={`${item.id}-tab`}
-                key={item.id} 
-                onClick={() => setActiveTab(item.id as Tab)} 
-                className={`flex flex-col items-center justify-center gap-1 py-4 px-1 rounded transition-all min-w-[65px] ${activeTab === item.id ? 'bg-[#C8FF00] text-black font-black' : 'text-zinc-500 hover:text-white'}`}
-              >
+              <button key={item.id} onClick={() => setActiveTab(item.id as Tab)} className={`flex flex-col items-center justify-center gap-1 py-4 px-1 rounded transition-all min-w-[65px] ${activeTab === item.id ? 'bg-[#C8FF00] text-black font-black' : 'text-zinc-500 hover:text-white'}`}>
                 <item.icon className="w-5 h-5" />
                 <span className="text-[9px] font-black uppercase tracking-tighter">{item.label}</span>
               </button>
@@ -540,14 +537,14 @@ const EditorPage: React.FC = () => {
 
         <main 
           onMouseDown={(e) => {
-            if (activeTab === 'text') return; // Handled by text specifically
+            if (activeTab === 'text') return; 
             dragStartPos.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
             setIsDraggingCanvas(true);
           }} 
           className="flex-1 min-w-0 relative flex flex-col items-center justify-center overflow-hidden bg-topo"
         >
           {isLoading && <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm"><MagicLoader message={loadingMessage} /></div>}
-          <div id="canvas-area" className="relative w-full h-full flex items-center justify-center p-8 transition-transform duration-300" style={{ transform: `translate(${panOffset.x}px, ${panOffset.y}px)` }}>
+          <div className="relative w-full h-full flex items-center justify-center p-8 transition-transform duration-300" style={{ transform: `translate(${panOffset.x}px, ${panOffset.y}px)` }}>
             {activeTab === 'crop' ? (
               <ReactCrop crop={crop} onChange={c => setCrop(c)} onComplete={c => setCompletedCrop(c)} aspect={aspect} className="shadow-[0_50px_100px_rgba(0,0,0,0.8)] border border-white/10">
                   <img ref={imgRef} src={currentImageUrl!} alt="Editor" className="max-w-full max-h-[80vh] object-contain" />
@@ -626,6 +623,21 @@ const StartScreenRoute: React.FC = () => {
   const { setHistory, setHistoryIndex } = useImageState();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [recentAssets, setRecentAssets] = useState<ImageMetadata[]>([]);
+  const [isLoadingAssets, setIsLoadingAssets] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setIsLoadingAssets(true);
+      getUserImages(user.uid).then(assets => {
+        setRecentAssets(assets);
+        setIsLoadingAssets(false);
+      }).catch(err => {
+          console.error("Failed to load cloud assets:", err);
+          setIsLoadingAssets(false);
+      });
+    }
+  }, [user]);
 
   const handleImageUpload = async (files: FileList | null) => {
     if (files && files[0]) {
@@ -645,18 +657,25 @@ const StartScreenRoute: React.FC = () => {
             timestamp: Date.now()
           });
         } catch (err) {
-          console.error("Upload persistence failed", err);
+          console.error("Cloud backup failed:", err);
         }
       }
     }
   };
 
-  return <StartScreen onFileSelect={handleImageUpload} />;
+  const handleLoadAsset = (asset: ImageMetadata) => {
+    setHistory([asset.originalUrl]);
+    setHistoryIndex(0);
+    navigate("/editor");
+  };
+
+  return <StartScreen onFileSelect={handleImageUpload} recentAssets={recentAssets} onSelectAsset={handleLoadAsset} isLoadingAssets={isLoadingAssets} />;
 };
 
 const App: React.FC = () => {
-  const [history, setHistory] = useState<File[]>([]);
+  const [history, setHistory] = useState<(File | string)[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const resetEditor = () => {
     setHistory([]);
@@ -665,7 +684,7 @@ const App: React.FC = () => {
 
   return (
     <ToastProvider>
-      <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor }}>
+      <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor, isSyncing, setIsSyncing }}>
         <HashRouter>
           <Routes>
             <Route index element={<StartScreenRoute />} />
