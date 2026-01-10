@@ -147,8 +147,8 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
       >
         {/* AFTER IMAGE (Base) */}
         <div className="absolute inset-0 w-full h-full">
-          <img 
-            src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop" 
+          <img  
+            src="../assets/pixshop-export.png" 
             className="w-full h-full object-cover pointer-events-none select-none" 
             alt="After" 
             draggable={false}
@@ -162,7 +162,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect }) => {
         >
           <div className="relative h-full w-[100vw]">
             <img 
-              src="https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=2000&auto=format&fit=crop&grayscale=1" 
+              src="../assets/quit_strength.jpg" 
               className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" 
               alt="Before" 
               draggable={false}
