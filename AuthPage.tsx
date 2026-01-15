@@ -192,8 +192,6 @@ const AuthPage: React.FC = () => {
                     )}
                   </div>
                   <input
-                    // Fix: We are inside a block where view is already narrowed to "login" | "signup".
-                    // Comparing it to "forgot" is redundant and causes TypeScript overlap errors.
                     {...register('password', { required: true })}
                     type="password"
                     className="w-full bg-[#0A0A0A] border border-white/10 p-4 text-sm font-bold uppercase tracking-widest focus:border-accent outline-none transition-all placeholder:text-zinc-800"
@@ -222,7 +220,6 @@ const AuthPage: React.FC = () => {
                   </button>
                 )}
 
-                {/* Explicitly check for 'login' or 'signup' states to prevent TypeScript narrowing overlap errors when comparing 'view !== forgot' */}
                 {(view === 'login' || view === 'signup') && (
                   <button
                     type="button"

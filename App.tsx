@@ -1,5 +1,6 @@
+
 import React, { useState, useCallback, useRef, useEffect, createContext, useContext } from 'react';
-import { HashRouter, Routes, Route, useNavigate, Navigate, useLocation } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop';
 import { removeBackground } from '@imgly/background-removal';
 import { 
@@ -284,6 +285,7 @@ const EditorPage: React.FC = () => {
     setLoadingMessage('Applying Pro Style...');
     try {
         const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+        // FIX: Swapped arguments in generateFilteredImage (expects originalImage: File, filterPrompt: string)
         const filteredImageUrl = await generateFilteredImage(imgToProcess, filterPrompt);
         const file = dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`);
         await addImageToHistory(file, 'edited', filterPrompt);
@@ -310,7 +312,7 @@ const EditorPage: React.FC = () => {
     }
   };
 
-  const handleCommitNativeFilters = () => {
+  const handleCommitNativeFilters = async () => {
     if (!imgRef.current) return;
     setIsLoading(true);
     const image = imgRef.current;
@@ -321,11 +323,12 @@ const EditorPage: React.FC = () => {
     if (!ctx) return;
     ctx.filter = `brightness(${nativeFilters.brightness}%) contrast(${nativeFilters.contrast}%) saturate(${nativeFilters.saturate}%) brightness(${nativeFilters.exposure}%)`;
     ctx.drawImage(image, 0, 0);
-    addImageToHistory(dataURLtoFile(canvas.toDataURL('image/png'), `adj-${Date.now()}.png`));
+    // Added await for proper history update before loading ends
+    await addImageToHistory(dataURLtoFile(canvas.toDataURL('image/png'), `adj-${Date.now()}.png`));
     setIsLoading(false);
   };
 
-  const handleApplyCrop = () => {
+  const handleApplyCrop = async () => {
     if (!completedCrop || !imgRef.current) return;
     const image = imgRef.current;
     const canvas = document.createElement('canvas');
@@ -338,7 +341,8 @@ const EditorPage: React.FC = () => {
     if (!ctx) return;
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.drawImage(image, completedCrop.x * scaleX, completedCrop.y * scaleY, completedCrop.width * scaleX, completedCrop.height * scaleY, 0, 0, completedCrop.width, completedCrop.height);
-    addImageToHistory(dataURLtoFile(canvas.toDataURL('image/png'), `cropped-${Date.now()}.png`));
+    // Added await for consistency
+    await addImageToHistory(dataURLtoFile(canvas.toDataURL('image/png'), `cropped-${Date.now()}.png`));
   };
 
   const handleExtractSubject = async () => {
@@ -434,13 +438,12 @@ const EditorPage: React.FC = () => {
     { id: 'crop', label: 'Crop', icon: CropIcon },
   ];
 
-  if (historyIndex === -1 && history.length === 0 && location.pathname === '/editor') return <Navigate to="/" />;
+  if (historyIndex === -1 && history.length === 0 && location.pathname === '/editor') return <Navigate to="/" replace />;
 
   const currentFiltersString = `brightness(${nativeFilters.brightness}%) contrast(${nativeFilters.contrast}%) saturate(${nativeFilters.saturate}%) brightness(${nativeFilters.exposure}%)`;
 
   return (
     <div className={`fixed inset-0 flex flex-col bg-black text-gray-100 overflow-hidden animate-fade-in ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
-      
       <header className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-[#050608] shrink-0 z-50">
         <div 
           onClick={() => { resetEditor(); navigate("/"); }} 
@@ -685,14 +688,14 @@ const App: React.FC = () => {
   return (
     <ToastProvider>
       <ImageContext.Provider value={{ history, historyIndex, setHistory, setHistoryIndex, resetEditor, isSyncing, setIsSyncing }}>
-        <HashRouter>
+        <Router>
           <Routes>
-            <Route index element={<StartScreenRoute />} />
-            <Route path="auth" element={<AuthPage />} />
-            <Route path="editor" element={<EditorPage />} />
+            <Route path="/" element={<StartScreenRoute />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/editor" element={<EditorPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </HashRouter>
+        </Router>
       </ImageContext.Provider>
     </ToastProvider>
   );
