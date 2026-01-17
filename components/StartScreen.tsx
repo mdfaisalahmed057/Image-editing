@@ -401,7 +401,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
               autoPlay muted loop playsInline 
               className="w-full h-full object-cover grayscale brightness-75 hover:grayscale-0 hover:brightness-100 transition-all duration-1000"
             >
-              <source src="../public/assets/website_video.mp4" type="video/mp4" />
+              <source src="../assets/website_video.mp4" type="video/mp4" />
             </video>
           </div>
         </div>
