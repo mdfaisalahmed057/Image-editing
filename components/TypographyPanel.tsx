@@ -1,3 +1,4 @@
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -56,7 +57,7 @@ interface TypographyPanelProps {
 
 const ControlGroup: React.FC<{ label: string, children: React.ReactNode }> = ({ label, children }) => (
   <div className="space-y-1">
-    <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em]">{label}</label>
+    <label className="text-[clamp(8px,1vw,9px)] font-black text-zinc-600 uppercase tracking-[0.2em] md:tracking-[0.3em]">{label}</label>
     {children}
   </div>
 );
@@ -68,13 +69,13 @@ const NumberInput: React.FC<{ value: number | string, onChange: (v: any) => void
       onChange={(e) => onChange(parseFloat(e.target.value))}
       className="flex-grow accent-accent bg-zinc-900 h-1 rounded-full appearance-none cursor-pointer" 
     />
-    <div className="relative w-16">
+    <div className="relative w-14 md:w-16">
       <input 
         type="number" min={min} max={max} step={step} value={parseFloat(value.toString())} 
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="w-full bg-black border border-white/10 text-[10px] text-white p-1 text-center font-bold focus:border-accent outline-none"
+        className="w-full bg-black border border-white/10 text-[9px] md:text-[10px] text-white p-1 text-center font-bold focus:border-accent outline-none"
       />
-      {suffix && <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[8px] text-zinc-600 pointer-events-none">{suffix}</span>}
+      {suffix && <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[7px] md:text-[8px] text-zinc-600 pointer-events-none">{suffix}</span>}
     </div>
   </div>
 );
@@ -91,18 +92,18 @@ const ColorPicker: React.FC<{ label: string, color: string, onChange: (v: string
 
     return (
         <div className="space-y-2">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5 md:gap-2">
                 {presets.map(c => (
                     <button
                         key={c.hex}
                         onClick={() => onChange(c.hex)}
-                        className={`w-6 h-6 rounded-full border transition-all ${color.toLowerCase() === c.hex.toLowerCase() ? 'border-accent scale-110' : 'border-white/10'}`}
+                        className={`w-5 h-5 md:w-6 md:h-6 rounded-full border transition-all ${color.toLowerCase() === c.hex.toLowerCase() ? 'border-accent scale-110' : 'border-white/10'}`}
                         style={{ backgroundColor: c.hex }}
                     />
                 ))}
             </div>
-            <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded border border-white/10 overflow-hidden flex-shrink-0">
+            <div className="flex items-center gap-2 md:gap-3">
+                <div className="relative w-8 h-8 md:w-10 md:h-10 rounded border border-white/10 overflow-hidden flex-shrink-0">
                   <input 
                     type="color" 
                     value={color.startsWith('#') ? color : '#FFFFFF'} 
@@ -111,8 +112,8 @@ const ColorPicker: React.FC<{ label: string, color: string, onChange: (v: string
                   />
                 </div>
                 <div className="flex-grow">
-                  <div className="flex items-center bg-black border border-white/10 px-2 py-1.5 focus-within:border-accent transition-colors">
-                    <span className="text-accent font-black text-[10px] mr-1">#</span>
+                  <div className="flex items-center bg-black border border-white/10 px-2 py-1 md:py-1.5 focus-within:border-accent transition-colors">
+                    <span className="text-accent font-black text-[9px] md:text-[10px] mr-1">#</span>
                     <input 
                       type="text" 
                       maxLength={6}
@@ -122,7 +123,7 @@ const ColorPicker: React.FC<{ label: string, color: string, onChange: (v: string
                         onChange(`#${val.toUpperCase()}`);
                       }}
                       placeholder="FFFFFF"
-                      className="w-full bg-transparent text-[10px] font-black uppercase tracking-widest text-white outline-none"
+                      className="w-full bg-transparent text-[9px] md:text-[10px] font-black uppercase tracking-widest text-white outline-none"
                     />
                   </div>
                 </div>
@@ -156,23 +157,23 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
   }, [fontSearch, fonts]);
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
-      <div className="space-y-2">
-        <h3 className="text-xl font-black uppercase italic text-accent">Editorial Lab</h3>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Typography Behind Object Engine.</p>
+    <div className="space-y-4 md:space-y-6 animate-fade-in pb-16 md:pb-20">
+      <div className="space-y-1 md:space-y-2">
+        <h3 className="text-lg md:text-xl font-black uppercase italic text-accent">Editorial Lab</h3>
+        <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-zinc-500">Typography Behind Object Engine.</p>
       </div>
 
       {/* DEPTH ENGINE */}
-      <div className="p-4 bg-zinc-900 border border-white/5 space-y-4">
+      <div className="p-3 md:p-4 bg-zinc-900 border border-white/5 space-y-3 md:space-y-4">
         <div className="space-y-1">
-          <p className="text-[9px] font-black uppercase tracking-[0.4em] text-accent">U²-Net Depth Engine</p>
-          <p className="text-[10px] text-zinc-500 leading-tight">Create professional depth by placing text behind your subject.</p>
+          <p className="text-[8px] md:text-[9px] font-black uppercase tracking-[0.3em] md:tracking-[0.4em] text-accent">U²-Net Depth Engine</p>
+          <p className="text-[9px] md:text-[10px] text-zinc-500 leading-tight">Create professional depth by placing text behind your subject.</p>
         </div>
         
         {!hasSubjectCutout ? (
           <button
             onClick={onExtractSubject}
-            className="group relative w-full py-4 bg-white text-black text-xs font-black uppercase tracking-widest hover:bg-accent transition-all overflow-hidden"
+            className="group relative w-full py-3 md:py-4 bg-white text-black text-[10px] md:text-xs font-black uppercase tracking-widest hover:bg-accent transition-all overflow-hidden"
           >
             <span className="relative z-10">Isolate Subject</span>
             <div className="absolute inset-0 bg-accent translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
@@ -181,31 +182,31 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
           <div className="space-y-2">
             <button
               onClick={() => setBehind(!behind)}
-              className={`w-full py-4 border text-[11px] font-black uppercase tracking-widest transition-all ${behind ? 'bg-accent text-black border-accent shadow-[0_0_15px_rgba(200,255,0,0.4)]' : 'border-white/10 text-zinc-500'}`}
+              className={`w-full py-3 md:py-4 border text-[10px] md:text-[11px] font-black uppercase tracking-widest transition-all ${behind ? 'bg-accent text-black border-accent shadow-[0_0_15px_rgba(200,255,0,0.4)]' : 'border-white/10 text-zinc-500'}`}
             >
               {behind ? 'DEPTH: ACTIVE' : 'DEPTH: INACTIVE'}
             </button>
-            <p className="text-[8px] text-center text-zinc-600 uppercase font-bold tracking-widest">Local Neural Model Running</p>
+            <p className="text-[7px] md:text-[8px] text-center text-zinc-600 uppercase font-bold tracking-widest">Local Neural Model Running</p>
           </div>
         )}
       </div>
 
       {/* CONTENT & TYPEFACE */}
-      <div className="space-y-4 pt-4 border-t border-white/5">
+      <div className="space-y-3 md:space-y-4 pt-4 border-t border-white/5">
         <ControlGroup label="Headline Content">
           <input
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="e.g. PERFORMANCE"
-            className="w-full bg-[#111] border border-white/10 rounded-none p-4 focus:border-accent outline-none text-sm font-black uppercase tracking-widest"
+            className="w-full bg-[#111] border border-white/10 rounded-none p-3 md:p-4 focus:border-accent outline-none text-[12px] md:text-sm font-black uppercase tracking-widest"
           />
         </ControlGroup>
 
         <ControlGroup label="Typeface Selector">
           <div className="relative mb-1">
             <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
-              <svg className="h-3 w-3 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-2.5 w-2.5 md:h-3 md:w-3 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </div>
@@ -214,35 +215,30 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
               placeholder="Search library..."
               value={fontSearch}
               onChange={(e) => setFontSearch(e.target.value)}
-              className="w-full bg-black border border-white/10 pl-7 pr-7 py-2 text-[10px] font-bold uppercase tracking-widest outline-none focus:border-accent"
+              className="w-full bg-black border border-white/10 pl-7 pr-7 py-2 text-[9px] md:text-[10px] font-bold uppercase tracking-widest outline-none focus:border-accent"
             />
             {fontSearch && (
               <button 
                 onClick={() => setFontSearch('')}
                 className="absolute inset-y-0 right-0 pr-2 flex items-center text-zinc-600 hover:text-white transition-colors"
               >
-                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-2.5 w-2.5 md:h-3 md:w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-1 max-h-[140px] overflow-y-auto custom-scrollbar bg-black border border-white/10 p-1">
+          <div className="grid grid-cols-2 gap-1 max-h-[120px] md:max-h-[140px] overflow-y-auto custom-scrollbar bg-black border border-white/10 p-1">
               {filteredFonts.map(f => (
                   <button
                       key={f}
                       onClick={() => setFontFamily(f)}
-                      className={`py-2 px-3 text-[10px] font-bold uppercase tracking-widest text-left transition-all hover:bg-zinc-900 ${fontFamily === f ? 'bg-accent text-black' : 'text-zinc-500'}`}
+                      className={`py-1.5 md:py-2 px-2 md:px-3 text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-left transition-all hover:bg-zinc-900 ${fontFamily === f ? 'bg-accent text-black' : 'text-zinc-500'}`}
                       style={{ fontFamily: f }}
                   >
                       {f}
                   </button>
               ))}
-              {filteredFonts.length === 0 && (
-                <div className="col-span-2 py-4 text-center text-[8px] font-black text-zinc-700 uppercase tracking-widest">
-                  No matches found
-                </div>
-              )}
           </div>
         </ControlGroup>
 
@@ -252,18 +248,18 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
       </div>
 
       {/* ADVANCED EFFECTS */}
-      <div className="space-y-6 pt-6 border-t border-white/5 bg-zinc-950/50 p-4">
-        <p className="text-[10px] font-black text-accent uppercase tracking-[0.4em] mb-4">Stylization Engine</p>
+      <div className="space-y-4 md:space-y-6 pt-4 md:pt-6 border-t border-white/5 bg-zinc-950/50 p-3 md:p-4">
+        <p className="text-[9px] md:text-[10px] font-black text-accent uppercase tracking-[0.3em] md:tracking-[0.4em] mb-2 md:mb-4">Stylization Engine</p>
         
-        <div className="space-y-6">
-            <div className="space-y-4">
+        <div className="space-y-4 md:space-y-6">
+            <div className="space-y-3 md:space-y-4">
                 <ControlGroup label="Shadow Color">
                     <ColorPicker label="Shadow" color={shadowColor} onChange={setShadowColor} />
                 </ControlGroup>
                 <ControlGroup label="Shadow Blur">
                     <NumberInput value={shadowBlur} onChange={setShadowBlur} min={0} max={100} step={1} />
                 </ControlGroup>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                     <ControlGroup label="Offset X">
                         <NumberInput value={shadowOffsetX} onChange={setShadowOffsetX} min={-50} max={50} step={1} />
                     </ControlGroup>
@@ -273,8 +269,8 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
                 </div>
             </div>
 
-            <div className="space-y-4 pt-4 border-t border-white/5">
-                <ControlGroup label="Outline (Stroke) Color">
+            <div className="space-y-3 md:space-y-4 pt-4 border-t border-white/5">
+                <ControlGroup label="Outline Color">
                     <ColorPicker label="Outline" color={strokeColor} onChange={setStrokeColor} />
                 </ControlGroup>
                 <ControlGroup label="Outline Width">
@@ -288,15 +284,15 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
                       onChange={(e) => setIsStroke(e.target.checked)} 
                       className="accent-accent"
                     />
-                    <label htmlFor="strokeOnly" className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.2em] cursor-pointer">Stroke Only Mode</label>
+                    <label htmlFor="strokeOnly" className="text-[8px] md:text-[9px] font-black text-zinc-600 uppercase tracking-[0.2em] cursor-pointer">Stroke Only Mode</label>
                 </div>
             </div>
         </div>
       </div>
 
       {/* GEOMETRY & LAYOUT */}
-      <div className="space-y-6 pt-6 border-t border-white/5 bg-zinc-950/50 p-4">
-        <p className="text-[10px] font-black text-accent uppercase tracking-[0.4em] mb-4">Geometry & Layout</p>
+      <div className="space-y-4 md:space-y-6 pt-4 md:pt-6 border-t border-white/5 bg-zinc-950/50 p-3 md:p-4">
+        <p className="text-[9px] md:text-[10px] font-black text-accent uppercase tracking-[0.3em] md:tracking-[0.4em] mb-2 md:mb-4">Geometry & Layout</p>
         
         <ControlGroup label="Vertical Position (Y)">
           <NumberInput value={y} onChange={setY} min={0} max={100} step={0.1} suffix="%" />
@@ -308,17 +304,17 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
 
         <ControlGroup label="Global Font Size">
           <NumberInput 
-            value={parseFloat(size)} 
+            value={parseFloat(size.replace(/[^0-9.]/g, ''))} 
             onChange={(v) => setSize(`${v}vw`)} 
             min={1} max={100} step={0.5} suffix="vw" 
           />
         </ControlGroup>
 
-        <div className="grid grid-cols-2 gap-4">
-          <ControlGroup label="Scale X (Width)">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+          <ControlGroup label="Scale X">
             <NumberInput value={scaleX} onChange={setScaleX} min={0.1} max={5} step={0.01} />
           </ControlGroup>
-          <ControlGroup label="Scale Y (Height)">
+          <ControlGroup label="Scale Y">
             <NumberInput value={scaleY} onChange={setScaleY} min={0.1} max={5} step={0.01} />
           </ControlGroup>
         </div>
@@ -327,7 +323,7 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
           <NumberInput value={rotation} onChange={setRotation} min={-180} max={180} step={1} suffix="deg" />
         </ControlGroup>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
           <ControlGroup label="Letter Spacing">
             <NumberInput value={letterSpacing} onChange={setLetterSpacing} min={-0.5} max={1} step={0.01} />
           </ControlGroup>

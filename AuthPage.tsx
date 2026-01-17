@@ -152,7 +152,7 @@ const AuthPage: React.FC = () => {
             <div className="relative z-10 mb-12">
               <Link to="/" className="inline-flex items-center gap-4 group mb-10">
                  <div className="w-6 h-6 bg-accent rounded-sm rotate-45 group-hover:rotate-[225deg] transition-transform duration-700"></div>
-                 <span className="text-[10px] font-display font-black tracking-[0.5em] uppercase text-white">PhotonForge</span>
+                 <span className="text-[10px] font-display font-black tracking-[0.5em] uppercase text-white">DRIP</span>
               </Link>
 
               <h1 className="text-5xl md:text-7xl font-bebas italic tracking-tighter text-white uppercase leading-[0.85]">
