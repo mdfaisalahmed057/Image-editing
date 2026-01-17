@@ -209,11 +209,11 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
   }, []);
 
   const socialImages = [
-    "https://images.unsplash.com/photo-1542332213-9b5a5a3fad35?q=80&w=800&auto=format&fit=crop",
-    "https://images.unsplash.com/photo-1550147760-44c9f285473f?w=800&q=80",
-    "https://images.unsplash.com/photo-1582234033215-690227187c34?w=800&q=80",
-    "https://images.unsplash.com/photo-1547996160-81dfa63595dd?w=800&q=80",
-    "https://images.unsplash.com/photo-1556821840-3a63f95609a7?q=80&w=800&auto=format&fit=crop"
+    "https://i.pinimg.com/1200x/32/3c/68/323c68f960f5848ef8f1b9b5122c1636.jpg",
+    "https://i.pinimg.com/736x/19/f3/c2/19f3c23f55436f0df5b794ac0acaf292.jpg",
+    "https://i.pinimg.com/736x/55/5c/c1/555cc167794237087afbed1d3ba759f9.jpg",
+    "https://i.pinimg.com/1200x/b0/8f/1b/b08f1bac8652e6237d9fb7344bdf13bf.jpg",
+    "https://i.pinimg.com/736x/53/bb/04/53bb04d43aeac6e79864850e81b4ff37.jpg",
   ];
 
   const pricingPlans = [
