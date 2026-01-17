@@ -1,6 +1,6 @@
 
 import React, { useState, useCallback, useRef, useEffect, createContext, useContext } from 'react';
-import { HashRouter as Router, Routes, Route, useNavigate, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop';
 import { removeBackground } from '@imgly/background-removal';
 import { 

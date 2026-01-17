@@ -18,6 +18,48 @@ interface StartScreenProps {
   isLoadingAssets?: boolean;
 }
 
+const MiniSlider: React.FC<{ before: string, after: string, label: string, sublabel: string }> = ({ before, after, label, sublabel }) => {
+  const [pos, setPos] = useState(50);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleMove = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const x = 'touches' in e ? (e as React.TouchEvent).touches[0].clientX : (e as React.MouseEvent).clientX;
+    const p = ((x - rect.left) / rect.width) * 100;
+    setPos(Math.min(Math.max(p, 0), 100));
+  };
+
+  return (
+    <div 
+      ref={containerRef}
+      className="relative w-full h-full overflow-hidden cursor-col-resize select-none"
+      onMouseMove={handleMove}
+      onTouchMove={handleMove}
+    >
+      <img src={after} className="absolute inset-0 w-full h-full object-cover grayscale brightness-50" alt="After" />
+      <div className="absolute inset-y-0 left-0 border-r border-accent/40 overflow-hidden" style={{ width: `${pos}%` }}>
+        <div className="relative h-full w-[800px] md:w-[1200px]">
+          <img src={before} className="absolute inset-0 w-full h-full object-cover grayscale brightness-50" alt="Before" />
+        </div>
+      </div>
+      <div className="absolute top-0 bottom-0 w-0.5 bg-accent/60 pointer-events-none" style={{ left: `${pos}%` }}>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 bg-black border border-accent/30 rounded-full flex items-center justify-center shadow-2xl backdrop-blur-xl group-hover:scale-110 transition-transform">
+           <div className="flex gap-1.5">
+              <svg className="w-2.5 h-2.5 text-accent rotate-180" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg className="w-2.5 h-2.5 text-accent" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+           </div>
+        </div>
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none"></div>
+      <div className="absolute bottom-8 left-8 pointer-events-none z-20">
+        <h4 className="text-2xl font-bebas italic text-white uppercase tracking-tight">{label}</h4>
+        <p className="text-[10px] font-black text-accent uppercase tracking-widest mt-2">{sublabel}</p>
+      </div>
+    </div>
+  );
+};
+
 const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = [], onSelectAsset, isLoadingAssets = false }) => {
   const [sliderPos, setSliderPos] = useState(50);
   const isDragging = useRef(false);
@@ -25,7 +67,9 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
   const socialCardsRef = useRef<HTMLDivElement>(null);
   const pricingRef = useRef<HTMLDivElement>(null);
   const workflowRef = useRef<HTMLDivElement>(null);
+  const matrixRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadButtonRef = useRef<HTMLDivElement>(null);
   
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -62,6 +106,23 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
 
   useEffect(() => {
     const ctx = gsap.context(() => {
+      // Matrix (Capabilities Grid) Animation
+      if (matrixRef.current) {
+        const cards = matrixRef.current.querySelectorAll('.capability-card');
+        gsap.fromTo(cards, 
+          { y: 60, opacity: 0, scale: 0.95 },
+          {
+            y: 0, opacity: 1, scale: 1,
+            stagger: 0.2, duration: 1.2, ease: "expo.out",
+            scrollTrigger: {
+              trigger: matrixRef.current,
+              start: "top 75%",
+            }
+          }
+        );
+      }
+
+      // Existing Workflow Animations
       if (workflowRef.current) {
         gsap.fromTo(workflowRef.current.querySelector('.workflow-content'),
           { y: 50, opacity: 0 },
@@ -88,9 +149,30 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
         );
       }
 
-      const cards = Array.from(socialCardsRef.current?.children || []);
-      if (cards.length > 0) {
-        gsap.fromTo(cards, 
+      // Dynamic Upload Button Migration
+      if (uploadButtonRef.current && containerRef.current) {
+        gsap.to(uploadButtonRef.current, {
+          scrollTrigger: {
+            trigger: containerRef.current,
+            start: "top top",
+            end: "bottom center",
+            scrub: 1.2,
+          },
+          left: "50%",
+          right: "auto",
+          xPercent: -50,
+          bottom: "32px",
+          scale: 0.9,
+          borderRadius: "9999px",
+          backgroundColor: "rgba(5, 6, 8, 0.8)",
+          borderColor: "rgba(124, 255, 78, 0.2)",
+        });
+      }
+
+      // Social Grid Animations
+      const socialCards = Array.from(socialCardsRef.current?.children || []);
+      if (socialCards.length > 0) {
+        gsap.fromTo(socialCards, 
           { y: 350, opacity: 0, scale: 0.85 },
           {
             y: 0, opacity: 1, scale: 1,
@@ -104,6 +186,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
         );
       }
 
+      // Pricing Table Animations
       if (pricingRef.current) {
         const pricingCards = pricingRef.current.querySelectorAll('.pricing-card');
         gsap.fromTo(pricingCards, 
@@ -185,31 +268,94 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
             </div>
           </div>
         </div>
+      </section>
 
-        <div className="absolute bottom-12 right-12 z-50">
-          <button 
-            onClick={handleUploadClick}
-            className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-xl border border-white/5 p-4 rounded-3xl hover:border-accent/30 transition-all shadow-2xl active:scale-95"
-          >
-            <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center shadow-lg shadow-accent/20">
-              <UploadIcon className="w-8 h-8 text-black" />
+      {/* FLOATING ACTION UPLOAD BUTTON */}
+      <div 
+        ref={uploadButtonRef}
+        className="fixed bottom-12 right-12 z-[100] transition-shadow duration-500"
+      >
+        <button 
+          onClick={handleUploadClick}
+          className="flex items-center gap-6 cursor-pointer bg-dark/40 backdrop-blur-3xl border border-white/5 p-4 rounded-3xl hover:border-accent/40 transition-all shadow-2xl active:scale-95 group"
+        >
+          <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center shadow-lg shadow-accent/20 transition-transform group-hover:scale-105">
+            <UploadIcon className="w-8 h-8 text-black" />
+          </div>
+          <div className="pr-6 text-left">
+            <h4 className="text-sm font-black uppercase tracking-widest text-white">
+              {isAuthenticated ? 'Upload Image' : 'Login to Forge'}
+            </h4>
+            <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">
+              {isAuthenticated ? 'Start editing instantly' : 'Join the elite creators'}
+            </p>
+          </div>
+        </button>
+        <input 
+          ref={fileInputRef}
+          type="file" 
+          className="hidden" 
+          accept="image/*" 
+          onChange={handleFileChange} 
+        />
+      </div>
+
+      {/* NEW SECTION: CAPABILITIES MATRIX */}
+      <section id="capabilities" className="py-40 px-6 bg-[#050608] relative z-20">
+        <div className="max-w-[1440px] mx-auto">
+          <div className="flex flex-col md:flex-row justify-between items-end mb-24 gap-8">
+            <div className="max-w-2xl">
+              <span className="text-accent text-[11px] font-black tracking-[0.5em] uppercase mb-8 block">Neural Capabilities</span>
+              <h2 className="text-6xl md:text-8xl font-bebas italic leading-none tracking-tighter uppercase">Infinite <span className="text-outline text-accent">Possibilities</span></h2>
             </div>
-            <div className="pr-6 text-left">
-              <h4 className="text-sm font-black uppercase tracking-widest text-white">
-                {isAuthenticated ? 'Upload Image' : 'Login to Forge'}
-              </h4>
-              <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">
-                {isAuthenticated ? 'Start editing instantly' : 'Join the elite creators'}
-              </p>
+            <p className="text-zinc-500 font-bold text-xs uppercase tracking-[0.3em] max-w-sm">From apparel swap to environmental reimagining, PhotonForge redefines the boundaries of digital editorial work.</p>
+          </div>
+
+          <div ref={matrixRef} className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Card 1: Video - Apparel Synthesis */}
+            <div className="capability-card group relative aspect-video bg-zinc-900 rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
+              <video autoPlay muted loop playsInline className="w-full h-full object-cover grayscale brightness-50 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000">
+                <source src="https://assets.mixkit.co/videos/preview/mixkit-fashion-model-showing-off-her-outfit-34531-large.mp4" type="video/mp4" />
+              </video>
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent pointer-events-none"></div>
+              <div className="absolute bottom-8 left-8">
+                <h4 className="text-3xl font-bebas italic text-white uppercase tracking-tight">Apparel Synthesis</h4>
+                <p className="text-[10px] font-black text-accent uppercase tracking-widest mt-2">Swap and fit garments in real-time</p>
+              </div>
             </div>
-          </button>
-          <input 
-            ref={fileInputRef}
-            type="file" 
-            className="hidden" 
-            accept="image/*" 
-            onChange={handleFileChange} 
-          />
+
+            {/* Card 2: Interactive Slider - Bokeh Induction */}
+            <div className="capability-card group relative aspect-video bg-zinc-900 rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
+              <MiniSlider 
+                before="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=1200&auto=format&fit=crop" 
+                after="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=1200&auto=format&fit=crop&blur=80"
+                label="Neural Bokeh"
+                sublabel="Intelligent Depth of Field Induction"
+              />
+            </div>
+
+            {/* Card 3: Interactive Slider - Atmospheric Shift */}
+            <div className="capability-card group relative aspect-video bg-zinc-900 rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
+              <MiniSlider 
+                before="https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop" 
+                after="https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop&grayscale=1"
+                label="Environmental Shift"
+                sublabel="Global Atmospheric Remastering"
+              />
+            </div>
+
+            {/* Card 4: Video - Neural Reimagine */}
+            <div className="capability-card group relative aspect-video bg-zinc-900 rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
+              <video autoPlay muted loop playsInline className="w-full h-full object-cover grayscale brightness-50 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000">
+                <source src="https://assets.mixkit.co/videos/preview/mixkit-top-aerial-shot-of-a-person-editing-photos-34358-large.mp4" type="video/mp4" />
+              </video>
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent pointer-events-none"></div>
+              <div className="absolute bottom-8 left-8">
+                <h4 className="text-3xl font-bebas italic text-white uppercase tracking-tight">Neural Reconstruct</h4>
+                <p className="text-[10px] font-black text-accent uppercase tracking-widest mt-2">Re-imagine scenes from raw text</p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

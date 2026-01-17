@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
@@ -69,7 +70,6 @@ const AuthPage: React.FC = () => {
           navigate('/editor');
         }
       } catch (err: any) {
-        // Only show error if there was actually a link attempt
         if (window.location.href.includes('apiKey')) {
           showToast(err.message, 'error');
         }
@@ -109,6 +109,7 @@ const AuthPage: React.FC = () => {
   };
 
   const onSubmit = async (data: any) => {
+    console.log("Auth Submission Attempt:", { view, email: data.email });
     setIsBusy(true);
     try {
       if (view === 'login') {
@@ -125,6 +126,7 @@ const AuthPage: React.FC = () => {
         setView('login');
       }
     } catch (err: any) {
+      console.error("Auth process error:", err);
       showToast(err.message || 'Authentication Failed', 'error');
     } finally {
       setIsBusy(false);
@@ -168,19 +170,21 @@ const AuthPage: React.FC = () => {
                   <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">Identity</label>
                   <input
                     {...register('name', { required: view === 'signup' })}
-                    className="w-full bg-[#0A0A0A] border border-white/10 p-4 text-sm font-bold uppercase tracking-widest focus:border-accent outline-none transition-all placeholder:text-zinc-800"
+                    className={`w-full bg-[#0A0A0A] border p-4 text-sm font-bold uppercase tracking-widest outline-none transition-all placeholder:text-zinc-800 ${errors.name ? 'border-red-500' : 'border-white/10 focus:border-accent'}`}
                     placeholder="FULL NAME"
                   />
+                  {errors.name && <p className="text-[8px] text-red-500 font-bold uppercase tracking-widest mt-1">Name is required for registry</p>}
                 </div>
               )}
 
               <div className="space-y-1">
                 <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">Work Email</label>
                 <input
-                  {...register('email', { required: true })}
-                  className="w-full bg-[#0A0A0A] border border-white/10 p-4 text-sm font-bold uppercase tracking-widest focus:border-accent outline-none transition-all placeholder:text-zinc-800"
+                  {...register('email', { required: true, pattern: /^\S+@\S+\.\S+$/ })}
+                  className={`w-full bg-[#0A0A0A] border p-4 text-sm font-bold uppercase tracking-widest outline-none transition-all placeholder:text-zinc-800 ${errors.email ? 'border-red-500' : 'border-white/10 focus:border-accent'}`}
                   placeholder="PRO@PHOTON.AI"
                 />
+                {errors.email && <p className="text-[8px] text-red-500 font-bold uppercase tracking-widest mt-1">A valid email address is required</p>}
               </div>
 
               {view !== 'forgot' && (
@@ -192,11 +196,12 @@ const AuthPage: React.FC = () => {
                     )}
                   </div>
                   <input
-                    {...register('password', { required: true })}
+                    {...register('password', { required: true, minLength: 6 })}
                     type="password"
-                    className="w-full bg-[#0A0A0A] border border-white/10 p-4 text-sm font-bold uppercase tracking-widest focus:border-accent outline-none transition-all placeholder:text-zinc-800"
+                    className={`w-full bg-[#0A0A0A] border p-4 text-sm font-bold uppercase tracking-widest outline-none transition-all placeholder:text-zinc-800 ${errors.password ? 'border-red-500' : 'border-white/10 focus:border-accent'}`}
                     placeholder="••••••••"
                   />
+                  {errors.password && <p className="text-[8px] text-red-500 font-bold uppercase tracking-widest mt-1">Passphrase must be at least 6 characters</p>}
                 </div>
               )}
 
