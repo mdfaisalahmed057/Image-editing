@@ -309,42 +309,42 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
 
           <div ref={matrixRef} className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
             <div className="capability-card group relative aspect-video bg-zinc-900 rounded-3xl md:rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
-              <video autoPlay muted loop playsInline className="w-full h-full object-cover grayscale brightness-50 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000">
+              {/* <video autoPlay muted loop playsInline className="w-full h-full object-cover grayscale brightness-50 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000">
                 <source src="https://assets.mixkit.co/videos/preview/mixkit-fashion-model-showing-off-her-outfit-34531-large.mp4" type="video/mp4" />
-              </video>
+              </video> */}
+                <MiniSlider 
+                before="https://i.pinimg.com/736x/10/21/55/1021553fc33229c487b30d5fbfa153fb.jpg" 
+                after="https://i.pinimg.com/736x/db/15/06/db15064e515aa41282f03ba897c5a5d5.jpg"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent pointer-events-none"></div>
               <div className="absolute bottom-6 left-6 md:bottom-8 md:left-8">
-                <h4 className="text-2xl md:text-3xl font-bebas italic text-white uppercase tracking-tight">Apparel Synthesis</h4>
-                <p className="text-[8px] md:text-[10px] font-black text-accent uppercase tracking-widest mt-1 md:mt-2">Swap and fit garments in real-time</p>
               </div>
             </div>
 
             <div className="capability-card group relative aspect-video bg-zinc-900 rounded-3xl md:rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
               <MiniSlider 
-                before="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=1200&auto=format&fit=crop" 
-                after="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=1200&auto=format&fit=crop&blur=80"
-                label="Neural Bokeh"
-                sublabel="Intelligent Depth of Field Induction"
+                before="https://i.pinimg.com/1200x/71/20/b3/7120b35aa5cda92a8700167ffbe59e66.jpg" 
+                after="https://i.pinimg.com/1200x/ca/77/e3/ca77e300484302eb811e39e394bc9212.jpg"
               />
             </div>
 
             <div className="capability-card group relative aspect-video bg-zinc-900 rounded-3xl md:rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
               <MiniSlider 
-                before="https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop" 
-                after="https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop&grayscale=1"
-                label="Environmental Shift"
-                sublabel="Global Atmospheric Remastering"
+                before="../assets/ronaldo.jpg" 
+                after="../assets/after_ronaldo.jpg"
               />
             </div>
 
             <div className="capability-card group relative aspect-video bg-zinc-900 rounded-3xl md:rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl">
-              <video autoPlay muted loop playsInline className="w-full h-full object-cover grayscale brightness-50 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000">
+              {/* <video autoPlay muted loop playsInline className="w-full h-full object-cover grayscale brightness-50 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000">
                 <source src="https://assets.mixkit.co/videos/preview/mixkit-top-aerial-shot-of-a-person-editing-photos-34358-large.mp4" type="video/mp4" />
-              </video>
+              </video> */}
+                <MiniSlider 
+                before="https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop" 
+                after="https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop&grayscale=1"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent pointer-events-none"></div>
               <div className="absolute bottom-6 left-6 md:bottom-8 md:left-8">
-                <h4 className="text-2xl md:text-3xl font-bebas italic text-white uppercase tracking-tight">Neural Reconstruct</h4>
-                <p className="text-[8px] md:text-[10px] font-black text-accent uppercase tracking-widest mt-1 md:mt-2">Re-imagine scenes from raw text</p>
               </div>
             </div>
           </div>

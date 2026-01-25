@@ -166,7 +166,10 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
       {/* DEPTH ENGINE */}
       <div className="p-3 md:p-4 bg-zinc-900 border border-white/5 space-y-3 md:space-y-4">
         <div className="space-y-1">
-          <p className="text-[8px] md:text-[9px] font-black uppercase tracking-[0.3em] md:tracking-[0.4em] text-accent">U²-Net Depth Engine</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[8px] md:text-[9px] font-black uppercase tracking-[0.3em] md:tracking-[0.4em] text-accent">U²-Net Depth Engine</p>
+            <span className="bg-accent text-black text-[7px] px-1.5 py-0.5 rounded-sm font-black animate-pulse shadow-[0_0_8px_rgba(124,255,78,0.5)]">FREE</span>
+          </div>
           <p className="text-[9px] md:text-[10px] text-zinc-500 leading-tight">Create professional depth by placing text behind your subject.</p>
         </div>
         

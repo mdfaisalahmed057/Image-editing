@@ -85,6 +85,7 @@ const EditorPage: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [showApiError, setShowApiError] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   
   const [nativeFilters, setNativeFilters] = useState<NativeFilters>({
@@ -192,6 +193,15 @@ const EditorPage: React.FC = () => {
     }
   };
 
+  const handleErrorDetection = useCallback((err: any) => {
+    const msg = err?.message || "";
+    if (msg.includes('429') || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('many requests')) {
+      setShowApiError(true);
+    } else {
+      showToast(err.message || "Request failed", 'error');
+    }
+  }, [showToast]);
+
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (isResizing) {
       const newWidth = Math.max(320, Math.min(e.clientX, window.innerWidth * 0.6));
@@ -270,7 +280,7 @@ const EditorPage: React.FC = () => {
         const file = dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`);
         await addImageToHistory(file, 'imagine', prompt);
     } catch (err: any) {
-        showToast(err.message, 'error');
+        handleErrorDetection(err);
     } finally {
         setIsLoading(false);
     }
@@ -287,7 +297,7 @@ const EditorPage: React.FC = () => {
         await addImageToHistory(file, 'edited', prompt);
         setEditHotspot(null);
     } catch (err: any) {
-        showToast(err.message, 'error');
+        handleErrorDetection(err);
     } finally {
         setIsLoading(false);
     }
@@ -304,7 +314,7 @@ const EditorPage: React.FC = () => {
         await addImageToHistory(file, 'edited', prompt);
         setEditHotspot(null);
     } catch (err: any) {
-        showToast(err.message, 'error');
+        handleErrorDetection(err);
     } finally {
         setIsLoading(false);
     }
@@ -320,7 +330,7 @@ const EditorPage: React.FC = () => {
         const file = dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`);
         await addImageToHistory(file, 'edited', filterPrompt);
     } catch (err: any) {
-        showToast(err.message, 'error');
+        handleErrorDetection(err);
     } finally {
         setIsLoading(false);
     }
@@ -336,7 +346,7 @@ const EditorPage: React.FC = () => {
         const file = dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`);
         await addImageToHistory(file, 'edited', adjustmentPrompt);
     } catch (err: any) {
-        showToast(err.message, 'error');
+        handleErrorDetection(err);
     } finally {
         setIsLoading(false);
     }
@@ -383,7 +393,7 @@ const EditorPage: React.FC = () => {
       setSubjectCutoutUrl(URL.createObjectURL(blob));
       setTextBehind(true);
     } catch (err: any) {
-      showToast(err.message, 'error');
+      handleErrorDetection(err);
     } finally {
       setIsLoading(false);
     }
@@ -525,12 +535,33 @@ const EditorPage: React.FC = () => {
           </div>
 
           <div className="p-1 grid grid-cols-6 gap-0.5 shrink-0 overflow-x-auto no-scrollbar border-b border-white/5 bg-black">
-            {menuItems.map(item => (
-              <button key={item.id} onClick={() => setActiveTab(item.id as Tab)} className={`flex flex-col items-center justify-center gap-1 py-3 px-1 rounded transition-all min-w-[55px] ${activeTab === item.id ? 'bg-[#C8FF00] text-black font-black' : 'text-zinc-500 hover:text-white'}`}>
-                <item.icon className="w-4 h-4" />
-                <span className="text-[8px] font-black uppercase tracking-tighter">{item.label}</span>
-              </button>
-            ))}
+         {menuItems.map(item => (
+  <button
+    key={item.id}
+    onClick={() => setActiveTab(item.id as Tab)}
+    className={`relative flex flex-col items-center justify-center gap-1 py-3 px-1 rounded transition-all min-w-[55px]
+      ${activeTab === item.id
+        ? 'bg-[#C8FF00] text-black font-black'
+        : 'text-zinc-500 hover:text-white'
+      }`}
+  >
+    <div className="relative">
+      <item.icon className="w-4 h-4" />
+
+      {/* TEXT BADGE */}
+      {item.label === 'Type' && (
+        <span className="absolute -top-2 -right-3 bg-[#C8FF00] text-black text-[7px] font-black px-1 rounded">
+          free
+        </span>
+      )}
+    </div>
+
+    <span className="text-[8px] font-black uppercase tracking-tighter">
+      {item.label}
+    </span>
+  </button>
+))}
+
           </div>
 
           <div className="flex-grow p-3 md:p-4 overflow-y-auto custom-scrollbar">
@@ -614,6 +645,27 @@ const EditorPage: React.FC = () => {
           </div>
         </main>
       </div>
+
+      {/* UNIVERSAL API ERROR MODAL */}
+      {showApiError && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-black/90 backdrop-blur-xl animate-fade-in">
+          <div className="max-w-md w-full bg-[#080808] border border-white/10 rounded-[2.5rem] p-10 text-center shadow-[0_0_100px_rgba(124,255,78,0.1)]">
+            <div className="w-20 h-20 bg-accent/5 rounded-full flex items-center justify-center mx-auto mb-8 border border-accent/10">
+              <svg className="w-8 h-8 text-accent animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 className="text-2xl font-black uppercase italic text-white tracking-tight mb-4">Neural High Traffic</h3>
+            <p className="text-zinc-500 text-sm font-bold leading-relaxed uppercase tracking-widest mb-10">
+              We are currently receiving a high volume of requests. Our neural engine is recalibrating. Please wait a moment before trying again.
+            </p>
+            <button 
+              onClick={() => setShowApiError(false)}
+              className="w-full py-5 bg-accent text-black font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-white transition-all active:scale-95 shadow-lg shadow-accent/20"
+            >
+              Resume Studio
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
