@@ -66,6 +66,7 @@ const MiniSlider: React.FC<{ before: string, after: string, label: string, subla
 
 const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = [], onSelectAsset, isLoadingAssets = false }) => {
   const [sliderPos, setSliderPos] = useState(50);
+  const [hoveredCard, setHoveredCard] = useState<number | null>(null);
   const isDragging = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const socialCardsRef = useRef<HTMLDivElement>(null);
@@ -416,18 +417,36 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
             </h2>
           </div>
           <div ref={socialCardsRef} className="relative flex items-end justify-center h-[400px] md:h-[750px] mt-12 md:mt-24 perspective-[2000px]">
-            {socialImages.map((img, i) => (
-              <div key={i} className="absolute w-[220px] md:w-[380px] aspect-[3/4.4] rounded-[2rem] md:rounded-[3.5rem] overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.8)] cursor-pointer hover:z-[60] group bg-zinc-900"
-                style={{ 
-                  transform: `translateX(${(i - 2) * (window.innerWidth < 768 ? 60 : 190)}px) translateY(${Math.abs(i - 2) * (window.innerWidth < 768 ? 20 : 65)}px) rotate(${(i - 2) * (window.innerWidth < 768 ? 6 : 12)}deg)`, 
-                  zIndex: 20 - Math.abs(i - 2) 
-                }}>
-                <div className="w-full h-full relative group-hover:scale-105 group-hover:rotate-0 transition-transform duration-700">
-                  <img src={img} className={`w-full h-full object-cover transition-all duration-1000 ${i === 2 ? '' : 'grayscale group-hover:grayscale-0'}`} alt={`Social ${i}`} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-60 group-hover:opacity-10 transition-opacity duration-700"></div>
+            {socialImages.map((img, i) => {
+              const isHovered = hoveredCard === i;
+              const isAnyHovered = hoveredCard !== null;
+              
+              const baseTranslateX = (i - 2) * (window.innerWidth < 768 ? 60 : 190);
+              const baseTranslateY = Math.abs(i - 2) * (window.innerWidth < 768 ? 20 : 65);
+              const baseRotate = (i - 2) * (window.innerWidth < 768 ? 6 : 12);
+              
+              const translateX = isHovered ? baseTranslateX * 1.1 : baseTranslateX;
+              const translateY = isHovered ? baseTranslateY - 60 : baseTranslateY;
+              const rotate = isHovered ? 0 : baseRotate;
+              const scale = isHovered ? 1.15 : (isAnyHovered ? 0.95 : 1);
+              const zIndex = isHovered ? 60 : 20 - Math.abs(i - 2);
+
+              return (
+                <div 
+                  key={i} 
+                  onMouseEnter={() => setHoveredCard(i)}
+                  onMouseLeave={() => setHoveredCard(null)}
+                  className="absolute w-[220px] md:w-[380px] aspect-[3/4.4] rounded-[2rem] md:rounded-[3.5rem] overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.8)] cursor-pointer bg-zinc-900 transition-all duration-700 ease-[cubic-bezier(0.25,1,0.5,1)]"
+                  style={{ 
+                    transform: `translateX(${translateX}px) translateY(${translateY}px) rotate(${rotate}deg) scale(${scale})`, 
+                    zIndex 
+                  }}
+                >
+                  <img src={img} className={`w-full h-full object-cover transition-all duration-1000 ${isHovered || i === 2 ? 'grayscale-0' : 'grayscale'}`} alt={`Social ${i}`} />
+                  <div className={`absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent transition-opacity duration-700 ${isHovered ? 'opacity-10' : 'opacity-60'}`}></div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

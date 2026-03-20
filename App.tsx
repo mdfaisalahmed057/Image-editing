@@ -86,7 +86,17 @@ const EditorPage: React.FC = () => {
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [showApiError, setShowApiError] = useState(false);
+  const [customApiKey, setCustomApiKey] = useState('');
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  
+  const handleSaveApiKey = () => {
+    if (customApiKey.trim()) {
+      localStorage.setItem('user_gemini_api_key', customApiKey.trim());
+      setShowApiError(false);
+      setCustomApiKey('');
+      showToast('API Key connected to your session', 'success');
+    }
+  };
   
   const [nativeFilters, setNativeFilters] = useState<NativeFilters>({
     brightness: 100, contrast: 100, saturate: 100, exposure: 100
@@ -649,19 +659,38 @@ const EditorPage: React.FC = () => {
       {/* UNIVERSAL API ERROR MODAL */}
       {showApiError && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-black/90 backdrop-blur-xl animate-fade-in">
-          <div className="max-w-md w-full bg-[#080808] border border-white/10 rounded-[2.5rem] p-10 text-center shadow-[0_0_100px_rgba(124,255,78,0.1)]">
-            <div className="w-20 h-20 bg-accent/5 rounded-full flex items-center justify-center mx-auto mb-8 border border-accent/10">
-              <svg className="w-8 h-8 text-accent animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <div className="max-w-md w-full bg-[#080808] border border-white/10 rounded-[2.5rem] p-10 text-center shadow-[0_0_100px_rgba(124,255,78,0.1)] relative">
+            <button onClick={() => setShowApiError(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <div className="w-16 h-16 md:w-20 md:h-20 bg-accent/5 rounded-full flex items-center justify-center mx-auto mb-6 md:mb-8 border border-accent/10">
+              <svg className="w-8 h-8 md:w-10 md:h-10 text-accent animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </div>
-            <h3 className="text-2xl font-black uppercase italic text-white tracking-tight mb-4">Neural High Traffic</h3>
-            <p className="text-zinc-500 text-sm font-bold leading-relaxed uppercase tracking-widest mb-10">
-              We are currently receiving a high volume of requests. Our neural engine is recalibrating. Please wait a moment before trying again.
+            <h3 className="text-xl md:text-2xl font-black uppercase italic text-white tracking-tight mb-4">Quota Exceeded</h3>
+            <p className="text-zinc-500 text-xs md:text-sm font-bold leading-relaxed uppercase tracking-wide md:tracking-widest mb-6">
+              Our neural engine is experiencing high traffic and the global quota has been reached. To continue enjoying uninterrupted features instantly, connect your own Gemini API key below.
             </p>
+            
+            <div className="text-left mb-8">
+              <label className="block text-[10px] uppercase font-black tracking-widest text-accent mb-2">Gemini API Key</label>
+              <input 
+                type="password" 
+                value={customApiKey}
+                onChange={(e) => setCustomApiKey(e.target.value)}
+                placeholder="AIzaSy..."
+                className="w-full bg-zinc-900 border border-white/10 text-white px-4 py-3 md:py-4 rounded-xl focus:outline-none focus:border-accent/50 transition-colors placeholder:text-zinc-600 font-mono text-sm"
+              />
+              <p className="mt-3 text-[9px] font-bold text-zinc-500 uppercase tracking-widest leading-relaxed">
+                <span className="text-yellow-500">Note:</span> We do not store your API key on our servers. It is strictly saved locally in your browser and used only for your current session to edit photos.
+              </p>
+            </div>
+
             <button 
-              onClick={() => setShowApiError(false)}
-              className="w-full py-5 bg-accent text-black font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-white transition-all active:scale-95 shadow-lg shadow-accent/20"
+              onClick={handleSaveApiKey}
+              disabled={!customApiKey.trim()}
+              className="w-full py-4 md:py-5 bg-accent text-black font-black uppercase tracking-[0.2em] rounded-xl md:rounded-2xl hover:bg-white transition-all active:scale-95 shadow-lg shadow-accent/20 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Resume Studio
+              Connect Key
             </button>
           </div>
         </div>

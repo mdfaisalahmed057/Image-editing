@@ -5,6 +5,11 @@
 
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 
+const getApiKey = () => {
+    const customKey = localStorage.getItem('user_gemini_api_key');
+    return customKey || import.meta.env.VITE_API_KEY;
+};
+
 /**
  * Utility to convert File to Gemini inline data part
  */
@@ -57,7 +62,7 @@ const handleApiResponse = (response: GenerateContentResponse, context: string): 
  * Reimagines or generates a new image based on a prompt
  */
 export const generateNewImage = async (userPrompt: string, originalImage?: File): Promise<string> => {
-    const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     
     if (originalImage) {
         const imagePart = await fileToPart(originalImage);
@@ -85,7 +90,7 @@ export const generateNewImage = async (userPrompt: string, originalImage?: File)
  * Extracts a subject from the background
  */
 export const extractSubject = async (originalImage: File): Promise<string> => {
-    const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
@@ -107,7 +112,7 @@ export const generateEditedImage = async (
     userPrompt: string,
     hotspot: { x: number, y: number }
 ): Promise<string> => {
-    const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
@@ -126,7 +131,7 @@ export const generateApparelEdit = async (
     prompt: string,
     hotspot: { x: number, y: number }
 ): Promise<string> => {
-    const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const basePart = await fileToPart(originalImage);
     
     const garmentParts = await Promise.all(
@@ -156,7 +161,7 @@ export const generateApparelEdit = async (
  * Apply cinematic style filters
  */
 export const generateFilteredImage = async (originalImage: File, filterPrompt: string): Promise<string> => {
-    const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
@@ -169,7 +174,7 @@ export const generateFilteredImage = async (originalImage: File, filterPrompt: s
  * Apply fine-tuned visual adjustments
  */
 export const generateAdjustedImage = async (originalImage: File, adjustmentPrompt: string): Promise<string> => {
-    const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
