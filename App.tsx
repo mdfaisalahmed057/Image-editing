@@ -2,10 +2,10 @@ import React, { useState, useCallback, useRef, useEffect, createContext, useCont
 import { BrowserRouter as Router, Routes, Route, useNavigate, Navigate, useLocation, Link } from 'react-router-dom';
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop';
 import { removeBackground } from '@imgly/background-removal';
-import { 
-  generateEditedImage, 
-  generateFilteredImage, 
-  generateAdjustedImage, 
+import {
+  generateEditedImage,
+  generateFilteredImage,
+  generateAdjustedImage,
   generateNewImage,
   generateApparelEdit
 } from './services/geminiService';
@@ -17,10 +17,10 @@ import CropPanel from './components/CropPanel';
 import ImaginePanel from './components/ImaginePanel';
 import TypographyPanel from './components/TypographyPanel';
 import ApparelPanel from './components/ApparelPanel';
-import { 
-  UndoIcon, RedoIcon, EyeIcon, PaletteIcon, 
-  SunIcon, CropIcon, ImageIcon, ChevronUpIcon, 
-  TypeIcon, ShirtIcon 
+import {
+  UndoIcon, RedoIcon, EyeIcon, PaletteIcon,
+  SunIcon, CropIcon, ImageIcon, ChevronUpIcon,
+  TypeIcon, ShirtIcon, UploadIcon, CameraIcon
 } from './components/icons';
 import StartScreen from './components/StartScreen';
 import AuthPage from './components/AuthPage';
@@ -31,7 +31,7 @@ import { logout } from './services/firebase/authService';
 import { uploadImage } from './services/firebase/storageService';
 import { saveImageMetadata, logInteraction, getUserImages } from './services/firebase/dbService';
 import { STORAGE_PATHS } from './schema/appSchema';
-import type { ImageMetadata } from './types/index';
+import type { ImageMetadata, TextLayer } from './types/index';
 
 // --- Context for Image State ---
 interface ImageContextType {
@@ -46,20 +46,20 @@ interface ImageContextType {
 
 const ImageContext = createContext<ImageContextType | undefined>(undefined);
 
-const useImageState = () => {
+export const useImageState = () => {
   const context = useContext(ImageContext);
   if (!context) throw new Error("useImageState must be used within an ImageProvider");
   return context;
 };
 
 const dataURLtoFile = (dataurl: string, filename: string): File => {
-    const arr = dataurl.split(',');
-    const mime = arr[0].match(/:(.*?);/)![1];
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while(n--) u8arr[n] = bstr.charCodeAt(n);
-    return new File([u8arr], filename, {type:mime});
+  const arr = dataurl.split(',');
+  const mime = arr[0].match(/:(.*?);/)![1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) u8arr[n] = bstr.charCodeAt(n);
+  return new File([u8arr], filename, { type: mime });
 }
 
 type Tab = 'imagine' | 'laboratory' | 'adjust' | 'filters' | 'crop' | 'text';
@@ -77,9 +77,9 @@ const EditorPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  
+
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [loadingMessage, setLoadingMessage] = useState<string>('AI is working its magic...');
+  const [loadingMessage, setLoadingMessage] = useState<string>('Processing...');
   const [editHotspot, setEditHotspot] = useState<{ x: number, y: number } | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('laboratory');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -88,7 +88,9 @@ const EditorPage: React.FC = () => {
   const [showApiError, setShowApiError] = useState(false);
   const [customApiKey, setCustomApiKey] = useState('');
   const profileMenuRef = useRef<HTMLDivElement>(null);
-  
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
   const handleSaveApiKey = () => {
     if (customApiKey.trim()) {
       localStorage.setItem('user_gemini_api_key', customApiKey.trim());
@@ -97,7 +99,26 @@ const EditorPage: React.FC = () => {
       showToast('API Key connected to your session', 'success');
     }
   };
-  
+
+  const handleImageUpload = async (files: FileList | null) => {
+    if (files && files[0]) {
+      const file = files[0];
+      setHistory([file]);
+      setHistoryIndex(0);
+      if (user) {
+        try {
+          const url = await uploadImage(file, STORAGE_PATHS.USER_UPLOADS(user.uid));
+          await saveImageMetadata({ userId: user.uid, originalUrl: url, fileName: file.name, type: 'upload', timestamp: Date.now() });
+        } catch (err) {
+          console.error("Backup failed:", err);
+        }
+      }
+    }
+  };
+
+  const handleUploadClick = () => fileInputRef.current?.click();
+  const handleCameraClick = () => cameraInputRef.current?.click();
+
   const [nativeFilters, setNativeFilters] = useState<NativeFilters>({
     brightness: 100, contrast: 100, saturate: 100, exposure: 100
   });
@@ -111,30 +132,19 @@ const EditorPage: React.FC = () => {
   const textDragOffset = useRef({ x: 0, y: 0 });
 
   // --- Typography State ---
-  const [posterText, setPosterText] = useState('');
-  const [fontFamily, setFontFamily] = useState('Bebas Neue');
-  const [textColor, setTextColor] = useState('#FFFFFF');
-  const [textSize, setTextSize] = useState('clamp(1.5rem, 10vw, 15vw)'); // Responsive default reduced
-  const [textScaleX, setTextScaleX] = useState(1);
-  const [textScaleY, setTextScaleY] = useState(1);
-  const [textWeight, setTextWeight] = useState('900');
-  const [textIsStroke, setTextIsStroke] = useState(false);
-  const [textOpacity, setTextOpacity] = useState(1);
-  const [textX, setTextX] = useState(50); 
-  const [textY, setTextY] = useState(50);
-  const [textAlign, setTextAlign] = useState<'left' | 'center' | 'right'>('center');
-  const [textBehind, setTextBehind] = useState(false);
+  const [textLayers, setTextLayers] = useState<TextLayer[]>([{
+    id: 'layer-1', text: '', fontFamily: 'Bebas Neue', color: '#FFFFFF', size: 'clamp(1.5rem, 10vw, 15vw)',
+    scaleX: 1, scaleY: 1, weight: '900', isStroke: false, opacity: 1, x: 50, y: 50,
+    align: 'center', behind: false, letterSpacing: '0', lineHeight: '1', rotation: 0,
+    shadowColor: '#000000', shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0,
+    strokeColor: '#FFFFFF', strokeWidth: 0
+  }]);
+  const [activeLayerId, setActiveLayerId] = useState<string>('layer-1');
   const [subjectCutoutUrl, setSubjectCutoutUrl] = useState<string | null>(null);
-  const [letterSpacing, setLetterSpacing] = useState('0');
-  const [lineHeight, setLetterHeight] = useState('1');
-  const [rotation, setRotation] = useState(0);
   
-  const [shadowColor, setShadowColor] = useState('#000000');
-  const [shadowBlur, setShadowBlur] = useState(0);
-  const [shadowOffsetX, setShadowOffsetX] = useState(0);
-  const [shadowOffsetY, setShadowOffsetY] = useState(0);
-  const [strokeColor, setStrokeColor] = useState('#FFFFFF');
-  const [strokeWidth, setStrokeWidth] = useState(0);
+  // --- Mobile Drawer State ---
+  const [sidebarHeightMobile, setSidebarHeightMobile] = useState<number>(75); // vh
+  const [isDraggingHeight, setIsDraggingHeight] = useState(false);
 
   const [crop, setCrop] = useState<Crop>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
@@ -148,6 +158,33 @@ const EditorPage: React.FC = () => {
 
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null);
+
+  const resetDraftStates = useCallback(() => {
+    setNativeFilters({ brightness: 100, contrast: 100, saturate: 100, exposure: 100 });
+    setCrop(undefined);
+    setCompletedCrop(undefined);
+    setTextLayers([]);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setHistoryIndex(prev => {
+      if (prev > 0) {
+        resetDraftStates();
+        return prev - 1;
+      }
+      return prev;
+    });
+  }, [setHistoryIndex, resetDraftStates]);
+
+  const handleRedo = useCallback(() => {
+    setHistoryIndex(prev => {
+      if (prev < history.length - 1) {
+        resetDraftStates();
+        return prev + 1;
+      }
+      return prev;
+    });
+  }, [history.length, setHistoryIndex, resetDraftStates]);
 
   useEffect(() => {
     const state = location.state as { resumeAsset: ImageMetadata } | null;
@@ -172,7 +209,7 @@ const EditorPage: React.FC = () => {
       if (currentImage instanceof File) {
         const url = URL.createObjectURL(currentImage);
         setCurrentImageUrl(url);
-        setSubjectCutoutUrl(null); 
+        setSubjectCutoutUrl(null);
         return () => URL.revokeObjectURL(url);
       } else {
         setCurrentImageUrl(currentImage);
@@ -180,7 +217,7 @@ const EditorPage: React.FC = () => {
       }
     }
   }, [currentImage]);
-  
+
   useEffect(() => {
     if (history[0]) {
       if (history[0] instanceof File) {
@@ -212,50 +249,76 @@ const EditorPage: React.FC = () => {
     }
   }, [showToast]);
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
+  const handleMouseMove = useCallback((e: MouseEvent | TouchEvent) => {
+    const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY;
+
     if (isResizing) {
-      const newWidth = Math.max(320, Math.min(e.clientX, window.innerWidth * 0.6));
+      const newWidth = Math.max(320, Math.min(clientX, window.innerWidth * 0.6));
       setSidebarWidth(newWidth);
     }
-    
+
     if (isDraggingCanvas) {
       setPanOffset({
-        x: e.clientX - dragStartPos.current.x,
-        y: e.clientY - dragStartPos.current.y
+        x: clientX - dragStartPos.current.x,
+        y: clientY - dragStartPos.current.y
       });
     }
 
     if (isDraggingText && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
-      const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
-      const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
-      setTextX(Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)));
-      setTextY(Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y)));
+      const mouseXPercent = ((clientX - rect.left) / rect.width) * 100;
+      const mouseYPercent = ((clientY - rect.top) / rect.height) * 100;
+      setTextLayers(prev => prev.map(l => l.id === activeLayerId ? {
+        ...l,
+        x: Math.max(0, Math.min(100, mouseXPercent - textDragOffset.current.x)),
+        y: Math.max(0, Math.min(100, mouseYPercent - textDragOffset.current.y))
+      } : l));
     }
-  }, [isResizing, isDraggingCanvas, isDraggingText]);
+
+    if (isDraggingHeight) {
+      const newHeight = window.innerHeight - clientY;
+      const pct = (newHeight / window.innerHeight) * 100;
+      setSidebarHeightMobile(Math.max(10, Math.min(85, pct)));
+    }
+  }, [isResizing, isDraggingCanvas, isDraggingText, isDraggingHeight, activeLayerId]);
 
   const handleMouseUp = useCallback(() => {
     setIsResizing(false);
     setIsDraggingCanvas(false);
     setIsDraggingText(false);
+    setIsDraggingHeight(false);
   }, []);
 
   useEffect(() => {
-    if (isResizing || isDraggingCanvas || isDraggingText) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+    const onMove = (e: MouseEvent | TouchEvent) => handleMouseMove(e);
+    const onUp = () => handleMouseUp();
+
+    if (isResizing || isDraggingCanvas || isDraggingText || isDraggingHeight) {
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('touchend', onUp);
     }
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onUp);
     };
-  }, [isResizing, isDraggingCanvas, isDraggingText, handleMouseMove, handleMouseUp]);
+  }, [isResizing, isDraggingCanvas, isDraggingText, isDraggingHeight, handleMouseMove, handleMouseUp]);
 
   const addImageToHistory = useCallback(async (newImageFile: File, type: 'upload' | 'edited' | 'imagine' = 'edited', prompt?: string) => {
-    const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push(newImageFile);
-    setHistory(newHistory);
-    setHistoryIndex(newHistory.length - 1);
+    setHistory(prevHistory => {
+      setHistoryIndex(prevIndex => {
+        const newHistory = prevHistory.slice(0, prevIndex + 1);
+        newHistory.push(newImageFile);
+        // Fire state update and return new index asynchronously
+        setTimeout(() => setHistory(newHistory), 0);
+        return newHistory.length - 1;
+      });
+      return prevHistory; // Will be immediately overridden by timeout
+    });
 
     if (user) {
       setIsSyncing(true);
@@ -273,7 +336,7 @@ const EditorPage: React.FC = () => {
         await logInteraction({ userId: user.uid, type: type === 'upload' ? 'export' : 'imagine', timestamp: Date.now() });
       } catch (err) {
         console.error("Cloud Mirroring Failed:", err);
-        showToast("Cloud sync inactive.", "info");
+        showToast("Sync failed.", "info");
       } finally {
         setIsSyncing(false);
       }
@@ -283,82 +346,82 @@ const EditorPage: React.FC = () => {
   const handleImagine = async (prompt: string) => {
     if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage('Reimagining...');
+    setLoadingMessage('Creating...');
     try {
-        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
-        const generatedImageUrl = await generateNewImage(prompt, imgToProcess);
-        const file = dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`);
-        await addImageToHistory(file, 'imagine', prompt);
+      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+      const generatedImageUrl = await generateNewImage(prompt, imgToProcess);
+      const file = dataURLtoFile(generatedImageUrl, `gen-${Date.now()}.png`);
+      await addImageToHistory(file, 'imagine', prompt);
     } catch (err: any) {
-        handleErrorDetection(err);
+      handleErrorDetection(err);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
   };
 
   const handleRetouch = async (prompt: string) => {
-    if (!currentImage || !editHotspot) return;
+    if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage('Neural Retouching...');
+    setLoadingMessage('Editing...');
     try {
-        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
-        const editedImageUrl = await generateEditedImage(imgToProcess, prompt, editHotspot);
-        const file = dataURLtoFile(editedImageUrl, `edited-${Date.now()}.png`);
-        await addImageToHistory(file, 'edited', prompt);
-        setEditHotspot(null);
+      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+      const editedImageUrl = await generateEditedImage(imgToProcess, prompt, editHotspot);
+      const file = dataURLtoFile(editedImageUrl, `edited-${Date.now()}.png`);
+      await addImageToHistory(file, 'edited', prompt);
+      setEditHotspot(null);
     } catch (err: any) {
-        handleErrorDetection(err);
+      handleErrorDetection(err);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
   };
 
   const handleApparelApply = async (garments: (File | string)[], categories: string[], prompt: string) => {
-    if (!currentImage || !editHotspot) return;
+    if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage(`AI Fitting...`);
+    setLoadingMessage('Updating clothing...');
     try {
-        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
-        const resultUrl = await generateApparelEdit(imgToProcess, garments, categories, prompt, editHotspot);
-        const file = dataURLtoFile(resultUrl, `apparel-${Date.now()}.png`);
-        await addImageToHistory(file, 'edited', prompt);
-        setEditHotspot(null);
+      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+      const resultUrl = await generateApparelEdit(imgToProcess, garments, categories, prompt, editHotspot);
+      const file = dataURLtoFile(resultUrl, `apparel-${Date.now()}.png`);
+      await addImageToHistory(file, 'edited', prompt);
+      setEditHotspot(null);
     } catch (err: any) {
-        handleErrorDetection(err);
+      handleErrorDetection(err);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
   };
 
   const handleApplyFilter = async (filterPrompt: string) => {
     if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage('Applying Filter...');
+    setLoadingMessage('Adding style...');
     try {
-        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
-        const filteredImageUrl = await generateFilteredImage(imgToProcess, filterPrompt);
-        const file = dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`);
-        await addImageToHistory(file, 'edited', filterPrompt);
+      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+      const filteredImageUrl = await generateFilteredImage(imgToProcess, filterPrompt);
+      const file = dataURLtoFile(filteredImageUrl, `filtered-${Date.now()}.png`);
+      await addImageToHistory(file, 'edited', filterPrompt);
     } catch (err: any) {
-        handleErrorDetection(err);
+      handleErrorDetection(err);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
   };
 
   const handleApplyAdjustment = async (adjustmentPrompt: string) => {
     if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage('Adjusting...');
+    setLoadingMessage('Updating...');
     try {
-        const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
-        const adjustedImageUrl = await generateAdjustedImage(imgToProcess, adjustmentPrompt);
-        const file = dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`);
-        await addImageToHistory(file, 'edited', adjustmentPrompt);
+      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
+      const adjustedImageUrl = await generateAdjustedImage(imgToProcess, adjustmentPrompt);
+      const file = dataURLtoFile(adjustedImageUrl, `adjusted-${Date.now()}.png`);
+      await addImageToHistory(file, 'edited', adjustmentPrompt);
     } catch (err: any) {
-        handleErrorDetection(err);
+      handleErrorDetection(err);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -396,7 +459,7 @@ const EditorPage: React.FC = () => {
   const handleExtractSubject = async () => {
     if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage('Isolating...');
+    setLoadingMessage('Removing background...');
     try {
       const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
       const blob = await removeBackground(imgToProcess);
@@ -422,49 +485,60 @@ const EditorPage: React.FC = () => {
     ctx.filter = filters;
     ctx.drawImage(baseImg, 0, 0);
     ctx.filter = 'none';
-    if (posterText) {
-      ctx.save();
-      const realX = (textX / 100) * canvas.width;
-      const realY = (textY / 100) * canvas.height;
-      const realFontSize = (parseFloat(textSize.replace(/[^0-9.]/g, '')) / 100) * window.innerWidth; 
-      const scaleFactor = canvas.width / (imgRef.current?.width || canvas.width);
-      ctx.translate(realX, realY);
-      ctx.rotate((rotation * Math.PI) / 180);
-      ctx.scale(textScaleX, textScaleY);
-      ctx.globalAlpha = textOpacity;
-      ctx.font = `${textWeight} ${realFontSize * scaleFactor}px "${fontFamily}"`;
-      ctx.textAlign = textAlign;
-      ctx.textBaseline = 'middle';
+    const behindLayers = textLayers.filter(l => l.behind);
+    const frontLayers = textLayers.filter(l => !l.behind);
 
-      if (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0) {
-        ctx.shadowColor = shadowColor;
-        ctx.shadowBlur = shadowBlur * scaleFactor;
-        ctx.shadowOffsetX = shadowOffsetX * scaleFactor;
-        ctx.shadowOffsetY = shadowOffsetY * scaleFactor;
-      }
+    const drawLayers = (layersToDraw: TextLayer[]) => {
+      layersToDraw.forEach(layer => {
+        if (!layer.text) return;
+        ctx.save();
+        const realX = (layer.x / 100) * canvas.width;
+        const realY = (layer.y / 100) * canvas.height;
+        const realFontSize = (parseFloat(layer.size.replace(/[^0-9.]/g, '')) / 100) * window.innerWidth;
+        const scaleFactor = canvas.width / (imgRef.current?.width || canvas.width);
+        ctx.translate(realX, realY);
+        ctx.rotate((layer.rotation * Math.PI) / 180);
+        ctx.scale(layer.scaleX, layer.scaleY);
+        ctx.globalAlpha = layer.opacity;
+        ctx.font = `${layer.weight} ${realFontSize * scaleFactor}px "${layer.fontFamily}"`;
+        ctx.textAlign = layer.align;
+        ctx.textBaseline = 'middle';
 
-      if (textIsStroke) {
-        ctx.strokeStyle = textColor;
-        ctx.lineWidth = 2 * scaleFactor;
-        ctx.strokeText(posterText, 0, 0);
-      } else {
-        if (strokeWidth > 0) {
-            ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = strokeWidth * scaleFactor;
-            ctx.strokeText(posterText, 0, 0);
+        if (layer.shadowBlur > 0 || layer.shadowOffsetX !== 0 || layer.shadowOffsetY !== 0) {
+          ctx.shadowColor = layer.shadowColor;
+          ctx.shadowBlur = layer.shadowBlur * scaleFactor;
+          ctx.shadowOffsetX = layer.shadowOffsetX * scaleFactor;
+          ctx.shadowOffsetY = layer.shadowOffsetY * scaleFactor;
         }
-        ctx.fillStyle = textColor;
-        ctx.fillText(posterText, 0, 0);
-      }
-      ctx.restore();
-    }
-    if (textBehind && subjectCutoutUrl) {
+
+        if (layer.isStroke) {
+          ctx.strokeStyle = layer.color;
+          ctx.lineWidth = 2 * scaleFactor;
+          ctx.strokeText(layer.text, 0, 0);
+        } else {
+          if (layer.strokeWidth > 0) {
+            ctx.strokeStyle = layer.strokeColor;
+            ctx.lineWidth = layer.strokeWidth * scaleFactor;
+            ctx.strokeText(layer.text, 0, 0);
+          }
+          ctx.fillStyle = layer.color;
+          ctx.fillText(layer.text, 0, 0);
+        }
+        ctx.restore();
+      });
+    };
+
+    drawLayers(behindLayers);
+
+    if (behindLayers.length > 0 && subjectCutoutUrl) {
       const cutoutImg = new Image();
       cutoutImg.src = subjectCutoutUrl;
       await new Promise((res) => { cutoutImg.onload = res; });
       ctx.filter = filters;
       ctx.drawImage(cutoutImg, 0, 0, canvas.width, canvas.height);
     }
+    
+    drawLayers(frontLayers);
     const dataUrl = canvas.toDataURL('image/png', 1.0);
     const link = document.createElement('a');
     link.download = `DRIP-export-${Date.now()}.png`;
@@ -495,13 +569,36 @@ const EditorPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-4">
+          {/* Editor Header Actions */}
+          <div className="hidden sm:flex items-center gap-2 border-r border-white/10 pr-4 mr-2">
+            <button 
+              onClick={handleUploadClick}
+              className="p-2 text-zinc-400 hover:text-accent transition-colors flex flex-col items-center gap-1"
+              title="Upload New"
+            >
+              <UploadIcon className="w-4 h-4" />
+              <span className="text-[7px] font-black uppercase tracking-widest">New</span>
+            </button>
+            <button 
+              onClick={handleCameraClick}
+              className="md:hidden p-2 text-zinc-400 hover:text-accent transition-colors flex flex-col items-center gap-1"
+              title="Camera"
+            >
+              <CameraIcon className="w-4 h-4" />
+              <span className="text-[7px] font-black uppercase tracking-widest">Camera</span>
+            </button>
+          </div>
+
           <button onClick={handleExport} className="px-4 py-2 bg-accent text-black text-[9px] md:text-[10px] font-black uppercase tracking-widest rounded hover:bg-white transition-all">
             Export
           </button>
           
+          <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e.target.files)} />
+          <input ref={cameraInputRef} type="file" className="hidden" accept="image/*" capture="environment" onChange={(e) => handleImageUpload(e.target.files)} />
+
           <div className="flex items-center gap-3 border-l border-white/10 pl-4 relative" ref={profileMenuRef}>
             <div onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)} className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center overflow-hidden cursor-pointer hover:border-accent/50 transition-all ring-offset-2 ring-offset-black focus:ring-2 focus:ring-accent">
-               <img src={user?.photoURL || `https://ui-avatars.com/api/?name=${user?.displayName || 'User'}&background=111&color=7CFF4E`} alt="Profile" className="w-full h-full object-cover" />
+              <img src={user?.photoURL || `https://ui-avatars.com/api/?name=${user?.displayName || 'User'}&background=111&color=7CFF4E`} alt="Profile" className="w-full h-full object-cover" />
             </div>
 
             {isProfileMenuOpen && (
@@ -511,12 +608,12 @@ const EditorPage: React.FC = () => {
                   <p className="text-[8px] font-bold text-zinc-500 uppercase tracking-widest truncate">{user?.email}</p>
                 </div>
                 <Link to="/profile" onClick={() => setIsProfileMenuOpen(false)} className="flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-zinc-400 hover:text-accent hover:bg-white/5 rounded-xl transition-all">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                   My Archive
                 </Link>
                 <div className="pt-2 mt-2 border-t border-white/5">
                   <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-red-500 hover:bg-red-500/10 rounded-xl transition-all">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
                     Logout
                   </button>
                 </div>
@@ -525,52 +622,52 @@ const EditorPage: React.FC = () => {
           </div>
         </div>
       </header>
-      
+
       <div className="flex-grow flex flex-col md:flex-row overflow-hidden relative z-10">
-        <aside 
-          style={{ width: window.innerWidth < 768 ? '100%' : `${sidebarWidth}px` }}
-          className={`absolute md:relative inset-x-0 bottom-0 md:inset-auto bg-[#080808]/95 backdrop-blur-xl border-t md:border-t-0 md:border-r border-white/10 flex flex-col z-40 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-y-0' : 'translate-y-[calc(100%-48px)] md:translate-y-0'} h-[75vh] md:h-full`}
+        <aside
+          style={{ width: window.innerWidth < 768 ? '100%' : `${sidebarWidth}px`, height: window.innerWidth < 768 ? `${sidebarHeightMobile}vh` : '100%' }}
+          className={`absolute md:relative inset-x-0 bottom-0 md:inset-auto bg-[#080808]/95 backdrop-blur-xl border-t md:border-t-0 md:border-r border-white/10 flex flex-col z-40 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-y-0' : 'translate-y-[calc(100%-48px)] md:translate-y-0'}`}
         >
-          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden w-full h-12 flex flex-col items-center justify-center border-b border-white/10 text-zinc-400">
-            <div className="w-10 h-1 bg-zinc-800 rounded-full mb-2"></div>
-            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[#C8FF00]">Tools</span>
+          <button onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setIsDraggingHeight(true); }} onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden w-full h-12 flex flex-col items-center justify-center border-b border-white/10 text-zinc-400 touch-none">
+            <div className="w-10 h-1 bg-zinc-800 rounded-full mb-2 pointer-events-none"></div>
+            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[#C8FF00] pointer-events-none">Tools</span>
           </button>
 
           <div className="p-3 border-b border-white/10 flex justify-between items-center bg-black shrink-0">
             <div className="flex gap-2">
-              <button onClick={() => setHistoryIndex(historyIndex - 1)} disabled={!canUndo} className="p-1.5 bg-zinc-900 rounded transition-all disabled:opacity-30"><UndoIcon className="w-4 h-4" /></button>
-              <button onClick={() => setHistoryIndex(historyIndex + 1)} disabled={!canRedo} className="p-1.5 bg-zinc-900 rounded transition-all disabled:opacity-30"><RedoIcon className="w-4 h-4" /></button>
+              <button onClick={handleUndo} disabled={!canUndo} className="p-1.5 bg-zinc-900 rounded transition-all disabled:opacity-30"><UndoIcon className="w-4 h-4" /></button>
+              <button onClick={handleRedo} disabled={!canRedo} className="p-1.5 bg-zinc-900 rounded transition-all disabled:opacity-30"><RedoIcon className="w-4 h-4" /></button>
             </div>
             <button onMouseDown={() => setIsComparing(true)} onMouseUp={() => setIsComparing(false)} className="p-1.5 bg-zinc-900 rounded transition-all"><EyeIcon className="w-4 h-4" /></button>
           </div>
 
           <div className="p-1 grid grid-cols-6 gap-0.5 shrink-0 overflow-x-auto no-scrollbar border-b border-white/5 bg-black">
-         {menuItems.map(item => (
-  <button
-    key={item.id}
-    onClick={() => setActiveTab(item.id as Tab)}
-    className={`relative flex flex-col items-center justify-center gap-1 py-3 px-1 rounded transition-all min-w-[55px]
+            {menuItems.map(item => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id as Tab)}
+                className={`relative flex flex-col items-center justify-center gap-1 py-3 px-1 rounded transition-all min-w-[55px]
       ${activeTab === item.id
-        ? 'bg-[#C8FF00] text-black font-black'
-        : 'text-zinc-500 hover:text-white'
-      }`}
-  >
-    <div className="relative">
-      <item.icon className="w-4 h-4" />
+                    ? 'bg-[#C8FF00] text-black font-black'
+                    : 'text-zinc-500 hover:text-white'
+                  }`}
+              >
+                <div className="relative">
+                  <item.icon className="w-4 h-4" />
 
-      {/* TEXT BADGE */}
-      {item.label === 'Type' && (
-        <span className="absolute -top-2 -right-3 bg-[#C8FF00] text-black text-[7px] font-black px-1 rounded">
-          free
-        </span>
-      )}
-    </div>
+                  {/* TEXT BADGE */}
+                  {item.label === 'Type' && (
+                    <span className="absolute -top-2 -right-3 bg-[#C8FF00] text-black text-[7px] font-black px-1 rounded">
+                      free
+                    </span>
+                  )}
+                </div>
 
-    <span className="text-[8px] font-black uppercase tracking-tighter">
-      {item.label}
-    </span>
-  </button>
-))}
+                <span className="text-[8px] font-black uppercase tracking-tighter">
+                  {item.label}
+                </span>
+              </button>
+            ))}
 
           </div>
 
@@ -578,30 +675,10 @@ const EditorPage: React.FC = () => {
             {activeTab === 'imagine' && <ImaginePanel onImagine={handleImagine} isLoading={isLoading} />}
             {activeTab === 'laboratory' && <ApparelPanel onApply={handleApparelApply} onRetouch={handleRetouch} isHotspotSet={!!editHotspot} isLoading={isLoading} />}
             {activeTab === 'text' && (
-              <TypographyPanel 
-                text={posterText} setText={setPosterText} 
-                fontFamily={fontFamily} setFontFamily={setFontFamily} 
-                color={textColor} setColor={setTextColor} 
-                size={textSize} setSize={setTextSize} 
-                scaleX={textScaleX} setScaleX={setTextScaleX} 
-                scaleY={textScaleY} setScaleY={setTextScaleY} 
-                weight={textWeight} setWeight={setTextWeight} 
-                isStroke={textIsStroke} setIsStroke={setTextIsStroke} 
-                opacity={textOpacity} setOpacity={setTextOpacity} 
-                x={textX} setX={setTextX} 
-                y={textY} setY={setTextY} 
-                align={textAlign} setAlign={setTextAlign} 
-                behind={textBehind} setBehind={setTextBehind} 
-                letterSpacing={letterSpacing} setLetterSpacing={setLetterSpacing} 
-                lineHeight={lineHeight} setLineHeight={setLetterHeight} 
-                rotation={rotation} setRotation={setRotation} 
-                shadowColor={shadowColor} setShadowColor={setShadowColor}
-                shadowBlur={shadowBlur} setShadowBlur={setShadowBlur}
-                shadowOffsetX={shadowOffsetX} setShadowOffsetX={setShadowOffsetX}
-                shadowOffsetY={shadowOffsetY} setShadowOffsetY={setShadowOffsetY}
-                strokeColor={strokeColor} setStrokeColor={setStrokeColor}
-                strokeWidth={strokeWidth} setStrokeWidth={setStrokeWidth}
-                onExtractSubject={handleExtractSubject} hasSubjectCutout={!!subjectCutoutUrl} 
+              <TypographyPanel
+                layers={textLayers} setLayers={setTextLayers}
+                activeLayerId={activeLayerId} setActiveLayerId={setActiveLayerId}
+                onExtractSubject={handleExtractSubject} hasSubjectCutout={!!subjectCutoutUrl}
               />
             )}
             {activeTab === 'adjust' && <AdjustmentPanel onApplyAdjustment={handleApplyAdjustment} isLoading={isLoading} nativeFilters={nativeFilters} setNativeFilters={setNativeFilters} onCommitNativeFilters={handleCommitNativeFilters} />}
@@ -615,40 +692,71 @@ const EditorPage: React.FC = () => {
           <div className="relative w-full h-full flex items-center justify-center p-4 transition-transform duration-300" style={{ transform: `translate(${panOffset.x}px, ${panOffset.y}px)` }}>
             {activeTab === 'crop' ? (
               <ReactCrop crop={crop} onChange={c => setCrop(c)} onComplete={c => setCompletedCrop(c)} aspect={aspect} className="shadow-2xl border border-white/10">
-                  <img ref={imgRef} src={currentImageUrl!} alt="Editor" className="max-w-full max-h-[60vh] md:max-h-[80vh] object-contain" />
+                <img ref={imgRef} src={currentImageUrl!} alt="Editor" className="max-w-full max-h-[60vh] md:max-h-[80vh] object-contain relative z-10 opacity-0 transition-opacity duration-300" onLoad={(e) => { e.currentTarget.classList.remove('opacity-0'); e.currentTarget.previousElementSibling?.classList.add('hidden'); }} />
               </ReactCrop>
             ) : (
               <div ref={canvasRef} className="relative shadow-2xl border border-white/5 overflow-hidden flex items-center justify-center rounded-[2rem]" style={{ isolation: 'isolate' }}>
-                <img ref={imgRef} src={currentImageUrl!} alt="Base" onClick={(e) => {
+                {/* SKELETON LOADER */}
+                <div className="absolute inset-0 bg-zinc-800 animate-pulse z-0 rounded-[2rem]"></div>
+                <img ref={imgRef} src={currentImageUrl!} alt="Base" onLoad={(e) => {
+                  e.currentTarget.classList.remove('opacity-0');
+                  e.currentTarget.previousElementSibling?.classList.add('hidden');
+                }} onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
                   setEditHotspot({ x: Math.round((e.clientX - r.left) * (e.currentTarget.naturalWidth / e.currentTarget.clientWidth)), y: Math.round((e.clientY - r.top) * (e.currentTarget.naturalHeight / e.currentTarget.clientHeight)) });
                 }} draggable={false} style={{ filter: isComparing ? 'none' : currentFiltersString }} className={`relative z-10 max-w-full max-h-[70vh] md:max-h-[85vh] w-auto h-auto object-contain transition-all duration-300 ${isComparing ? 'opacity-0' : 'opacity-100'}`} />
-                
-                {posterText && !isComparing && (
-                  <div className="absolute inset-0 flex z-20 overflow-hidden" onMouseDown={(e) => { if (activeTab === 'text') { e.stopPropagation(); const rect = canvasRef.current!.getBoundingClientRect(); const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100; const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100; textDragOffset.current = { x: mouseXPercent - textX, y: mouseYPercent - textY }; setIsDraggingText(true); } }}>
-                     <span style={{ 
-                           color: textIsStroke ? 'transparent' : textColor, 
-                           WebkitTextStroke: textIsStroke ? `1px ${textColor}` : (strokeWidth > 0 ? `${strokeWidth}px ${strokeColor}` : 'none'), 
-                           fontSize: textSize, 
-                           fontWeight: textWeight, 
-                           fontFamily: fontFamily, 
-                           letterSpacing: `${letterSpacing}em`, 
-                           lineHeight, 
-                           opacity: textOpacity, 
-                           position: 'absolute', 
-                           left: `${textX}%`, 
-                           top: `${textY}%`, 
-                           transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${textScaleX}, ${textScaleY})`, 
-                           textAlign, 
-                           textShadow: (shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0) ? `${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${shadowColor}` : 'none',
-                           cursor: activeTab === 'text' ? 'grab' : 'default'
-                        }} className="uppercase italic whitespace-pre-wrap select-none pointer-events-auto">
-                        {posterText}
-                      </span>
+
+                {!isComparing && textLayers.filter(l => l.behind).map(layer => (
+                  <div key={layer.id} className="absolute inset-0 flex z-20 overflow-hidden" onMouseDown={(e) => { if (activeTab === 'text') { e.stopPropagation(); setActiveLayerId(layer.id); const rect = canvasRef.current!.getBoundingClientRect(); const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100; const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100; textDragOffset.current = { x: mouseXPercent - layer.x, y: mouseYPercent - layer.y }; setIsDraggingText(true); } }} onTouchStart={(e) => { if (activeTab === 'text') { e.stopPropagation(); setActiveLayerId(layer.id); const rect = canvasRef.current!.getBoundingClientRect(); const touch = e.touches[0]; const mouseXPercent = ((touch.clientX - rect.left) / rect.width) * 100; const mouseYPercent = ((touch.clientY - rect.top) / rect.height) * 100; textDragOffset.current = { x: mouseXPercent - layer.x, y: mouseYPercent - layer.y }; setIsDraggingText(true); } }}>
+                    <span style={{
+                      color: layer.isStroke ? 'transparent' : layer.color,
+                      WebkitTextStroke: layer.isStroke ? `1px ${layer.color}` : (layer.strokeWidth > 0 ? `${layer.strokeWidth}px ${layer.strokeColor}` : 'none'),
+                      fontSize: layer.size,
+                      fontWeight: layer.weight,
+                      fontFamily: layer.fontFamily,
+                      letterSpacing: `${layer.letterSpacing}em`,
+                      lineHeight: layer.lineHeight,
+                      opacity: layer.opacity,
+                      position: 'absolute',
+                      left: `${layer.x}%`,
+                      top: `${layer.y}%`,
+                      transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scaleX}, ${layer.scaleY})`,
+                      textAlign: layer.align,
+                      textShadow: (layer.shadowBlur > 0 || layer.shadowOffsetX !== 0 || layer.shadowOffsetY !== 0) ? `${layer.shadowOffsetX}px ${layer.shadowOffsetY}px ${layer.shadowBlur}px ${layer.shadowColor}` : 'none',
+                      cursor: activeTab === 'text' ? 'grab' : 'default',
+                      border: activeTab === 'text' && activeLayerId === layer.id ? '1px dashed rgba(200,255,0,0.5)' : 'none'
+                    }} className="uppercase italic whitespace-pre-wrap select-none pointer-events-auto">
+                      {layer.text}
+                    </span>
                   </div>
-                )}
+                ))}
+
+                {subjectCutoutUrl && !isComparing && textLayers.some(l => l.behind) && <img src={subjectCutoutUrl} alt="Subject Overlay" style={{ filter: currentFiltersString }} className="absolute inset-0 z-30 max-w-full max-h-[70vh] md:max-h-[85vh] w-auto h-auto object-contain mx-auto pointer-events-none" />}
                 
-                {textBehind && subjectCutoutUrl && !isComparing && <img src={subjectCutoutUrl} alt="Subject Overlay" style={{ filter: currentFiltersString }} className="absolute inset-0 z-30 max-w-full max-h-[70vh] md:max-h-[85vh] w-auto h-auto object-contain mx-auto pointer-events-none" />}
+                {!isComparing && textLayers.filter(l => !l.behind).map(layer => (
+                  <div key={layer.id} className="absolute inset-0 flex z-40 overflow-hidden" onMouseDown={(e) => { if (activeTab === 'text') { e.stopPropagation(); setActiveLayerId(layer.id); const rect = canvasRef.current!.getBoundingClientRect(); const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100; const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100; textDragOffset.current = { x: mouseXPercent - layer.x, y: mouseYPercent - layer.y }; setIsDraggingText(true); } }} onTouchStart={(e) => { if (activeTab === 'text') { e.stopPropagation(); setActiveLayerId(layer.id); const rect = canvasRef.current!.getBoundingClientRect(); const touch = e.touches[0]; const mouseXPercent = ((touch.clientX - rect.left) / rect.width) * 100; const mouseYPercent = ((touch.clientY - rect.top) / rect.height) * 100; textDragOffset.current = { x: mouseXPercent - layer.x, y: mouseYPercent - layer.y }; setIsDraggingText(true); } }}>
+                    <span style={{
+                      color: layer.isStroke ? 'transparent' : layer.color,
+                      WebkitTextStroke: layer.isStroke ? `1px ${layer.color}` : (layer.strokeWidth > 0 ? `${layer.strokeWidth}px ${layer.strokeColor}` : 'none'),
+                      fontSize: layer.size,
+                      fontWeight: layer.weight,
+                      fontFamily: layer.fontFamily,
+                      letterSpacing: `${layer.letterSpacing}em`,
+                      lineHeight: layer.lineHeight,
+                      opacity: layer.opacity,
+                      position: 'absolute',
+                      left: `${layer.x}%`,
+                      top: `${layer.y}%`,
+                      transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scaleX}, ${layer.scaleY})`,
+                      textAlign: layer.align,
+                      textShadow: (layer.shadowBlur > 0 || layer.shadowOffsetX !== 0 || layer.shadowOffsetY !== 0) ? `${layer.shadowOffsetX}px ${layer.shadowOffsetY}px ${layer.shadowBlur}px ${layer.shadowColor}` : 'none',
+                      cursor: activeTab === 'text' ? 'grab' : 'default',
+                      border: activeTab === 'text' && activeLayerId === layer.id ? '1px dashed rgba(200,255,0,0.5)' : 'none'
+                    }} className="uppercase italic whitespace-pre-wrap select-none pointer-events-auto">
+                      {layer.text}
+                    </span>
+                  </div>
+                ))}
                 {isComparing && originalImageUrl && <img src={originalImageUrl} alt="Original" className="absolute inset-0 z-50 max-w-full max-h-[70vh] md:max-h-[85vh] w-auto h-auto object-contain mx-auto" />}
               </div>
             )}
@@ -661,20 +769,20 @@ const EditorPage: React.FC = () => {
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-black/90 backdrop-blur-xl animate-fade-in">
           <div className="max-w-md w-full bg-[#080808] border border-white/10 rounded-[2.5rem] p-10 text-center shadow-[0_0_100px_rgba(124,255,78,0.1)] relative">
             <button onClick={() => setShowApiError(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
             <div className="w-16 h-16 md:w-20 md:h-20 bg-accent/5 rounded-full flex items-center justify-center mx-auto mb-6 md:mb-8 border border-accent/10">
-              <svg className="w-8 h-8 md:w-10 md:h-10 text-accent animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <svg className="w-8 h-8 md:w-10 md:h-10 text-accent animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
             </div>
             <h3 className="text-xl md:text-2xl font-black uppercase italic text-white tracking-tight mb-4">Quota Exceeded</h3>
             <p className="text-zinc-500 text-xs md:text-sm font-bold leading-relaxed uppercase tracking-wide md:tracking-widest mb-6">
               Our neural engine is experiencing high traffic and the global quota has been reached. To continue enjoying uninterrupted features instantly, connect your own Gemini API key below.
             </p>
-            
+
             <div className="text-left mb-8">
               <label className="block text-[10px] uppercase font-black tracking-widest text-accent mb-2">Gemini API Key</label>
-              <input 
-                type="password" 
+              <input
+                type="password"
                 value={customApiKey}
                 onChange={(e) => setCustomApiKey(e.target.value)}
                 placeholder="AIzaSy..."
@@ -685,7 +793,7 @@ const EditorPage: React.FC = () => {
               </p>
             </div>
 
-            <button 
+            <button
               onClick={handleSaveApiKey}
               disabled={!customApiKey.trim()}
               className="w-full py-4 md:py-5 bg-accent text-black font-black uppercase tracking-[0.2em] rounded-xl md:rounded-2xl hover:bg-white transition-all active:scale-95 shadow-lg shadow-accent/20 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -713,8 +821,8 @@ const StartScreenRoute: React.FC = () => {
         setRecentAssets(assets);
         setIsLoadingAssets(false);
       }).catch(err => {
-          console.error("Failed to load assets:", err);
-          setIsLoadingAssets(false);
+        console.error("Failed to load assets:", err);
+        setIsLoadingAssets(false);
       });
     }
   }, [user]);

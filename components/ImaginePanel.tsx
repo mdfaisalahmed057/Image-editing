@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
 */
 import React, { useState } from 'react';
+import { enhancePromptWithGroq } from '../services/geminiService';
 
 interface ImaginePanelProps {
   onImagine: (prompt: string) => void;
@@ -12,6 +13,20 @@ interface ImaginePanelProps {
 
 const ImaginePanel: React.FC<ImaginePanelProps> = ({ onImagine, isLoading }) => {
   const [prompt, setPrompt] = useState('');
+  const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const handleEnhancePrompt = async () => {
+    if (!prompt.trim()) return;
+    setIsEnhancing(true);
+    try {
+      const enhanced = await enhancePromptWithGroq(prompt);
+      setPrompt(enhanced);
+    } catch (err: any) {
+      alert("Enhancement failed: " + err.message);
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
 
   const suggestions = [
     'Cyberpunk Racing Garage',
@@ -23,17 +38,29 @@ const ImaginePanel: React.FC<ImaginePanelProps> = ({ onImagine, isLoading }) => 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="space-y-2">
-        <h3 className="text-xl font-black uppercase italic text-accent">AI Injection</h3>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Dream up new assets for your scene.</p>
+        <h3 className="text-xl font-black uppercase italic text-accent">AI Image Generator</h3>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Create new photos using AI.</p>
       </div>
 
-      <textarea
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-        placeholder="What should I visualize?"
-        className="w-full bg-[#111] border border-white/10 rounded-none p-4 h-32 focus:border-accent transition-all resize-none outline-none text-sm placeholder:text-zinc-700 font-medium"
-        disabled={isLoading}
-      />
+      <div className="space-y-2">
+        <div className="flex justify-between items-center">
+          <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em]">AI Scene Prompt</label>
+          <button 
+            onClick={handleEnhancePrompt} 
+            disabled={!prompt.trim() || isEnhancing || isLoading} 
+            className="text-[9px] font-black text-accent uppercase flex items-center gap-1 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {isEnhancing ? 'Enhancing...' : 'AI Enhance ✨'}
+          </button>
+        </div>
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="What should I visualize?"
+          className="w-full bg-[#111] border border-white/10 rounded-none p-4 h-32 focus:border-accent transition-all resize-none outline-none text-sm placeholder:text-zinc-700 font-medium"
+          disabled={isLoading}
+        />
+      </div>
 
       <div className="space-y-2">
         <p className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em]">Presets</p>

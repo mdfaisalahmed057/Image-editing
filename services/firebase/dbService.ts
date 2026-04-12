@@ -29,11 +29,16 @@ export const logInteraction = async (interaction: Omit<UserInteraction, 'id'>) =
 export const getUserImages = async (userId: string) => {
   const q = query(
     collection(db, COLLECTIONS.IMAGES),
-    where("userId", "==", userId),
-    orderBy("timestamp", "desc")
+    where("userId", "==", userId)
   );
+  
   const snapshot = await getDocs(q);
-  // Fix: Spread types may only be created from object types.
-  // Casting doc.data() to object ensures it is recognized as a spreadable type by the TypeScript compiler.
-  return snapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as object) } as ImageMetadata));
+  
+  const images = snapshot.docs.map(doc => ({ 
+    id: doc.id, 
+    ...(doc.data() as object) 
+  } as ImageMetadata));
+  
+  // Client-side sort by timestamp descending to avoid needing a Firestore composite index
+  return images.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 };

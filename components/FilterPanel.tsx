@@ -5,6 +5,7 @@
 */
 
 import React, { useState } from 'react';
+import { enhancePromptWithGroq } from '../services/geminiService';
 
 interface FilterPanelProps {
   onApplyFilter: (prompt: string) => void;
@@ -14,6 +15,21 @@ interface FilterPanelProps {
 const FilterPanel: React.FC<FilterPanelProps> = ({ onApplyFilter, isLoading }) => {
   const [selectedPresetPrompt, setSelectedPresetPrompt] = useState<string | null>(null);
   const [customPrompt, setCustomPrompt] = useState('');
+  const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const handleEnhancePrompt = async () => {
+    if (!customPrompt.trim()) return;
+    setIsEnhancing(true);
+    try {
+      const enhanced = await enhancePromptWithGroq(customPrompt);
+      setCustomPrompt(enhanced);
+      setSelectedPresetPrompt(null);
+    } catch (err: any) {
+      alert("Enhancement failed: " + err.message);
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
 
   const presets = [
     { name: 'Synthwave', prompt: 'Apply a vibrant 80s synthwave aesthetic with neon magenta and cyan glows, and subtle scan lines.' },
@@ -43,8 +59,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ onApplyFilter, isLoading }) =
   return (
     <div className="w-full flex flex-col gap-4 animate-fade-in">
       <div className="space-y-1">
-        <h3 className="text-lg font-bold text-white">Cinematic Filters</h3>
-        <p className="text-xs text-zinc-500">Give your photo a completely new mood.</p>
+        <h3 className="text-xl font-black uppercase italic text-accent">AI Styles</h3>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Apply unique styles to your photos.</p>
       </div>
       
       <div className="grid grid-cols-2 gap-2">
@@ -65,13 +81,21 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ onApplyFilter, isLoading }) =
       </div>
 
       <div className="space-y-2">
-        <label className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest px-1">Describe a look</label>
-        <input
-          type="text"
+        <div className="flex justify-between items-center px-1">
+          <label className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest">Describe a look</label>
+          <button 
+            onClick={handleEnhancePrompt} 
+            disabled={!customPrompt.trim() || isEnhancing || isLoading} 
+            className="text-[9px] font-black text-accent uppercase flex items-center gap-1 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {isEnhancing ? 'Enhancing...' : 'AI Enhance ✨'}
+          </button>
+        </div>
+        <textarea
           value={customPrompt}
           onChange={handleCustomChange}
           placeholder="e.g., '70s film style'"
-          className="w-full bg-zinc-900 border border-zinc-800 text-sm text-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500 focus:outline-none transition disabled:opacity-50"
+          className="w-full bg-zinc-900 border border-zinc-800 text-sm text-gray-200 rounded-xl p-3 h-24 focus:ring-2 focus:ring-blue-500 focus:outline-none transition disabled:opacity-50 resize-none"
           disabled={isLoading}
         />
       </div>

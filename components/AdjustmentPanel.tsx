@@ -5,6 +5,7 @@
 */
 
 import React, { useState } from 'react';
+import { enhancePromptWithGroq } from '../services/geminiService';
 
 interface NativeFilters {
   brightness: number;
@@ -44,6 +45,21 @@ const AdjustmentPanel: React.FC<AdjustmentPanelProps> = ({
 }) => {
   const [selectedPresetPrompt, setSelectedPresetPrompt] = useState<string | null>(null);
   const [customPrompt, setCustomPrompt] = useState('');
+  const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const handleEnhancePrompt = async () => {
+    if (!customPrompt.trim()) return;
+    setIsEnhancing(true);
+    try {
+      const enhanced = await enhancePromptWithGroq(customPrompt);
+      setCustomPrompt(enhanced);
+      setSelectedPresetPrompt(null);
+    } catch (err: any) {
+      alert("Enhancement failed: " + err.message);
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
 
   const presets = [
     { name: 'Blur BG', prompt: 'Apply a realistic depth-of-field effect, making the background blurry while keeping the main subject in sharp focus.' },
@@ -82,13 +98,13 @@ const AdjustmentPanel: React.FC<AdjustmentPanelProps> = ({
   return (
     <div className="w-full flex flex-col gap-8 animate-fade-in pb-12">
       <div className="space-y-2">
-        <h3 className="text-xl font-black uppercase italic text-accent">Tuning Suite</h3>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Neural presets & Native Controls.</p>
+        <h3 className="text-xl font-black uppercase italic text-accent">Adjustments</h3>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Manual controls and AI effects.</p>
       </div>
 
       {/* NATIVE REAL-TIME CONTROLS */}
       <div className="space-y-6 p-4 bg-zinc-950/50 border border-white/5">
-        <p className="text-[9px] font-black text-accent uppercase tracking-[0.4em]">Native Engine (Live)</p>
+        <p className="text-[9px] font-black text-accent uppercase tracking-[0.4em]">Manual Controls</p>
         
         <Slider label="Exposure" value={nativeFilters.exposure} min={0} max={200} onChange={(v) => updateNative('exposure', v)} />
         <Slider label="Contrast" value={nativeFilters.contrast} min={0} max={200} onChange={(v) => updateNative('contrast', v)} />
@@ -107,7 +123,7 @@ const AdjustmentPanel: React.FC<AdjustmentPanelProps> = ({
       
       {/* NEURAL PRESETS */}
       <div className="space-y-4">
-        <p className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">Neural Presets (Gemini)</p>
+        <p className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">AI Presets</p>
         <div className="grid grid-cols-2 gap-2">
           {presets.map(preset => (
             <button
@@ -128,13 +144,21 @@ const AdjustmentPanel: React.FC<AdjustmentPanelProps> = ({
 
       {/* CUSTOM NEURAL COMMAND */}
       <div className="space-y-2">
-        <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">Neural Custom</label>
-        <input
-          type="text"
+        <div className="flex justify-between items-center">
+          <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">Custom Edit</label>
+          <button 
+            onClick={handleEnhancePrompt} 
+            disabled={!customPrompt.trim() || isEnhancing || isLoading} 
+            className="text-[9px] font-black text-accent uppercase flex items-center gap-1 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {isEnhancing ? 'Improving...' : 'AI Enhance ✨'}
+          </button>
+        </div>
+        <textarea
           value={customPrompt}
           onChange={handleCustomChange}
           placeholder="e.g. 'ADD VOLUMETRIC FOG'"
-          className="w-full bg-black border border-white/10 text-[11px] font-black uppercase tracking-widest text-white p-4 focus:border-accent outline-none transition disabled:opacity-50"
+          className="w-full bg-black border border-white/10 text-[11px] font-black uppercase tracking-widest text-white p-4 h-24 resize-none focus:border-accent outline-none transition disabled:opacity-50"
           disabled={isLoading}
         />
       </div>
@@ -145,7 +169,7 @@ const AdjustmentPanel: React.FC<AdjustmentPanelProps> = ({
           className="w-full bg-accent text-black font-black py-4 px-6 transition-all hover:bg-white active:scale-95 text-xs uppercase tracking-[0.3em] shadow-[0_10px_30px_rgba(0,0,0,0.4)]"
           disabled={isLoading || !activePrompt.trim()}
         >
-          {isLoading ? 'Neural Processing...' : 'Execute AI Adjustment'}
+          {isLoading ? 'Processing...' : 'Apply AI Edit'}
         </button>
       )}
     </div>

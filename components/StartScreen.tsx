@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Header from './Header';
-import { UploadIcon } from './icons';
+import { UploadIcon, CameraIcon } from './icons';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useNavigate } from 'react-router-dom';
@@ -74,6 +74,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
   const workflowRef = useRef<HTMLDivElement>(null);
   const matrixRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadButtonRef = useRef<HTMLDivElement>(null);
   
   const navigate = useNavigate();
@@ -82,6 +83,14 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
   const handleUploadClick = () => {
     if (isAuthenticated) {
       fileInputRef.current?.click();
+    } else {
+      navigate('/auth');
+    }
+  };
+
+  const handleCameraClick = () => {
+    if (isAuthenticated) {
+      cameraInputRef.current?.click();
     } else {
       navigate('/auth');
     }
@@ -165,9 +174,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
           xPercent: -50,
           bottom: "32px",
           scale: 0.9,
-          borderRadius: "9999px",
-          backgroundColor: "rgba(5, 6, 8, 0.8)",
-          borderColor: "rgba(124, 255, 78, 0.2)",
         });
       }
 
@@ -267,15 +273,26 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
             </div>
           </div>
         </div>
+
       </section>
 
       <div 
         ref={uploadButtonRef}
-        className="fixed bottom-6 right-6 md:bottom-12 md:right-12 z-[100] transition-shadow duration-500"
+        className="fixed bottom-6 right-6 md:bottom-12 md:right-12 z-[100] transition-all duration-500 flex flex-row items-center gap-2 md:gap-3"
       >
+        {/* CAMERA BUTTON - MOBILE ONLY */}
+        <button 
+          onClick={handleCameraClick}
+          className="md:hidden flex items-center justify-center cursor-pointer bg-dark/60 backdrop-blur-3xl border border-white/10 p-2 rounded-2xl hover:border-accent/40 transition-all shadow-2xl active:scale-95 group"
+        >
+          <div className="w-12 h-12 bg-accent rounded-xl flex items-center justify-center shadow-lg shadow-accent/20 transition-transform group-hover:scale-105">
+            <CameraIcon className="w-6 h-6 text-black" />
+          </div>
+        </button>
+
         <button 
           onClick={handleUploadClick}
-          className="flex items-center gap-3 md:gap-6 cursor-pointer bg-dark/40 backdrop-blur-3xl border border-white/5 p-2 md:p-4 rounded-2xl md:rounded-3xl hover:border-accent/40 transition-all shadow-2xl active:scale-95 group"
+          className="flex items-center gap-3 cursor-pointer bg-dark/60 backdrop-blur-3xl border border-white/10 p-2 md:p-3 rounded-2xl md:rounded-[2rem] hover:border-accent/40 transition-all shadow-2xl active:scale-95 group"
         >
           <div className="w-12 h-12 md:w-16 md:h-16 bg-accent rounded-xl md:rounded-2xl flex items-center justify-center shadow-lg shadow-accent/20 transition-transform group-hover:scale-105">
             <UploadIcon className="w-6 h-6 md:w-8 md:h-8 text-black" />
@@ -285,27 +302,24 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
               {isAuthenticated ? 'Upload' : 'Login'}
             </h4>
             <p className="hidden md:block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">
-              Start editing instantly
+              Start editing
             </p>
           </div>
         </button>
-        <input 
-          ref={fileInputRef}
-          type="file" 
-          className="hidden" 
-          accept="image/*" 
-          onChange={handleFileChange} 
-        />
+        
+        {/* Hidden Inputs */}
+        <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
+        <input ref={cameraInputRef} type="file" className="hidden" accept="image/*" capture="environment" onChange={handleFileChange} />
       </div>
 
       <section id="capabilities" className="py-16 md:py-40 px-6 bg-[#050608] relative z-20">
         <div className="max-w-[1440px] mx-auto">
           <div className="flex flex-col md:flex-row justify-between items-end mb-12 md:mb-24 gap-8">
             <div className="max-w-2xl">
-              <span className="text-accent text-[9px] md:text-[11px] font-black tracking-[0.5em] uppercase mb-4 md:mb-8 block text-center md:text-left">Neural Capabilities</span>
-              <h2 className="text-4xl md:text-8xl font-bebas italic leading-none tracking-tighter uppercase text-center md:text-left">Infinite <span className="text-outline text-accent">Possibilities</span></h2>
+              <span className="text-accent text-[9px] md:text-[11px] font-black tracking-[0.5em] uppercase mb-4 md:mb-8 block text-center md:text-left">AI Features</span>
+              <h2 className="text-4xl md:text-8xl font-bebas italic leading-none tracking-tighter uppercase text-center md:text-left">Powerful <span className="text-outline text-accent">AI Edits</span></h2>
             </div>
-            <p className="text-zinc-500 font-bold text-[10px] md:text-xs uppercase tracking-[0.3em] max-w-sm text-center md:text-left">From apparel swap to environmental reimagining, DRIP redefines editorial boundaries.</p>
+            <p className="text-zinc-500 font-bold text-[10px] md:text-xs uppercase tracking-[0.3em] max-w-sm text-center md:text-left">The easiest way to edit your photos using AI.</p>
           </div>
 
           <div ref={matrixRef} className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
@@ -357,10 +371,10 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
           <div className="max-w-[1440px] mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-center md:items-end mb-10 gap-4">
               <div className="text-center md:text-left">
-                <span className="text-accent text-[9px] font-black tracking-[0.4em] uppercase mb-2 block">Cloud Storage</span>
-                <h2 className="text-2xl md:text-5xl font-bebas italic text-white uppercase tracking-tighter">Recent Forge Assets</h2>
+                <span className="text-accent text-[9px] font-black tracking-[0.4em] uppercase mb-2 block">Saved Photos</span>
+                <h2 className="text-2xl md:text-5xl font-bebas italic text-white uppercase tracking-tighter">Your Recent Photos</h2>
               </div>
-              <button onClick={() => navigate('/profile')} className="text-[9px] md:text-[10px] font-black text-zinc-500 uppercase tracking-widest hover:text-accent transition-colors">View All Archive</button>
+              <button onClick={() => navigate('/profile')} className="text-[9px] md:text-[10px] font-black text-zinc-500 uppercase tracking-widest hover:text-accent transition-colors">View All Images</button>
             </div>
             
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
@@ -386,14 +400,14 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
       <section id="workflow" ref={workflowRef} className="bg-[#050608] py-16 md:py-40 px-6 overflow-hidden">
         <div className="max-w-[1440px] mx-auto flex flex-col items-center">
           <div className="workflow-content text-center mb-12 md:mb-24 max-w-4xl">
-            <span className="text-accent text-[9px] md:text-[11px] font-black tracking-[0.5em] uppercase mb-6 md:mb-8 block">The Workflow</span>
+            <span className="text-accent text-[9px] md:text-[11px] font-black tracking-[0.5em] uppercase mb-6 md:mb-8 block">How It Works</span>
             <h2 className="text-4xl md:text-7xl lg:text-[9rem] font-bebas italic leading-tight md:leading-[0.85] tracking-tighter uppercase mb-8 md:mb-12">
-              NEURAL <br className="md:hidden" />
-              <span className="text-outline text-accent">REVOLUTION</span>
+              SMART <br className="md:hidden" />
+              <span className="text-outline text-accent">EDITING</span>
             </h2>
             <p className="mx-auto text-zinc-400 font-bold text-[10px] md:text-sm uppercase tracking-[0.2em] md:tracking-[0.3em] leading-relaxed md:leading-loose">
-              Harness Gemini 2.5 to transform pixels into professional assets. <br className="hidden md:block"/>
-              Upload vision, command light, and export excellence.
+              Use AI to make your photos look professional in seconds. <br className="hidden md:block"/>
+              Upload a photo, choose an style, and save the result.
             </p>
           </div>
 
@@ -412,8 +426,8 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
         <div className="w-full max-w-[1440px] px-8 relative z-20">
           <div className="text-center relative z-0 mb-[-20px] md:mb-[-40px]">
             <h2 className="flex flex-col items-center select-none tracking-tighter">
-              <span className="block text-[12vw] md:text-[7vw] font-black text-white leading-[0.7] uppercase">What's Up</span>
-              <span className="block font-serif italic text-[14vw] md:text-[9vw] text-zinc-800 font-light lowercase mt-[-3vw]">on socials</span>
+              <span className="block text-[12vw] md:text-[7vw] font-black text-white leading-[0.7] uppercase">Popular</span>
+              <span className="block font-serif italic text-[14vw] md:text-[9vw] text-zinc-800 font-light lowercase mt-[-3vw]">Edits</span>
             </h2>
           </div>
           <div ref={socialCardsRef} className="relative flex items-end justify-center h-[400px] md:h-[750px] mt-12 md:mt-24 perspective-[2000px]">
@@ -454,10 +468,10 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
       <section id="pricing" ref={pricingRef} className="py-20 md:py-40 px-6 bg-[#050608] border-t border-white/5 relative z-20">
         <div className="max-w-[1240px] mx-auto">
           <div className="text-center mb-16 md:mb-32 flex flex-col items-center">
-             <span className="text-accent text-[9px] md:text-[11px] font-black tracking-[0.5em] uppercase mb-6 md:mb-8 block">Investment</span>
+             <span className="text-accent text-[9px] md:text-[11px] font-black tracking-[0.5em] uppercase mb-6 md:mb-8 block">Pricing</span>
              <h2 className="text-4xl md:text-7xl lg:text-[8rem] font-bebas italic leading-tight md:leading-[0.85] tracking-tighter uppercase">
                <span className="text-white">Choose Your</span> <br/>
-               <span className="text-accent bg-black px-4 md:px-8 inline-block">Power Level</span>
+               <span className="text-accent bg-black px-4 md:px-8 inline-block">Plan</span>
              </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
@@ -493,7 +507,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
       </section>
 
       <footer className="relative pt-20 pb-16 md:pt-32 md:pb-20 px-8 bg-dark overflow-hidden text-center border-t border-white/5">
-        <h3 className="text-5xl md:text-[12vw] font-bebas italic leading-none md:leading-[0.75] text-white uppercase tracking-tighter mb-8 md:mb-12">Always<br/><span className="text-outline text-accent">Bringing</span><br/>The Edit.</h3>
+        <h3 className="text-5xl md:text-[12vw] font-bebas italic leading-none md:leading-[0.75] text-white uppercase tracking-tighter mb-8 md:mb-12">Modern<br/><span className="text-outline text-accent">Photo</span><br/>Editing.</h3>
         <p className="text-[8px] md:text-[10px] font-black uppercase tracking-[0.4em] text-zinc-600">© 2025 DRIP // ALL RIGHTS RESERVED.</p>
       </footer>
     </div>

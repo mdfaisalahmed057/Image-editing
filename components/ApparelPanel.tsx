@@ -5,6 +5,7 @@
 */
 import React, { useState } from 'react';
 import { UploadIcon } from './icons';
+import { enhancePromptWithGroq } from '../services/geminiService';
 
 interface ApparelPanelProps {
   onApply: (garments: (File | string)[], categories: string[], prompt: string) => void;
@@ -33,6 +34,7 @@ const ApparelPanel: React.FC<ApparelPanelProps> = ({ onApply, onRetouch, isHotsp
   const [activeCategory, setActiveCategory] = useState<Category>('Performance');
   const [selectedAssets, setSelectedAssets] = useState<Partial<Record<Category, SelectedAsset>>>({});
   const [prompt, setPrompt] = useState('');
+  const [isEnhancing, setIsEnhancing] = useState(false);
 
   const defaultAssets: Record<Category, DefaultAsset[]> = {
     'Performance': [
@@ -66,7 +68,7 @@ const ApparelPanel: React.FC<ApparelPanelProps> = ({ onApply, onRetouch, isHotsp
     if (f) {
       setSelectedAssets(prev => ({
         ...prev,
-        [activeCategory]: { id: `upload-${activeCategory}`, data: f, name: `Custom ${activeCategory}` }
+        [activeCategory]: { id: `upload-${Date.now()}`, data: f, name: `Custom Upload` }
       }));
     }
   };
@@ -98,6 +100,19 @@ const ApparelPanel: React.FC<ApparelPanelProps> = ({ onApply, onRetouch, isHotsp
     }
   };
 
+  const handleEnhancePrompt = async () => {
+    if (!prompt.trim()) return;
+    setIsEnhancing(true);
+    try {
+      const enhanced = await enhancePromptWithGroq(prompt);
+      setPrompt(enhanced);
+    } catch (err: any) {
+      alert("Enhancement failed: " + err.message);
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
+
   return (
     <div className="animate-fade-in flex flex-col gap-6">
       <div className="space-y-2 shrink-0">
@@ -105,27 +120,12 @@ const ApparelPanel: React.FC<ApparelPanelProps> = ({ onApply, onRetouch, isHotsp
         <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Synthetic Assets & Neural Fitting.</p>
       </div>
 
-      <div className="flex bg-[#111] border border-white/10 p-1">
-        <button
-          onClick={() => setLabMode('fitting')}
-          className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest transition-all ${labMode === 'fitting' ? 'bg-accent text-black' : 'text-zinc-500'}`}
-        >
-          Ensemble Fitting
-        </button>
-        <button
-          onClick={() => setLabMode('retouch')}
-          className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest transition-all ${labMode === 'retouch' ? 'bg-accent text-black' : 'text-zinc-500'}`}
-        >
-          Neural Retouch
-        </button>
+      <div className="flex gap-1 p-1 bg-black/50 border border-white/10 rounded-xl mb-4">
+        <button onClick={() => setLabMode('fitting')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest transition-all rounded-lg ${labMode === 'fitting' ? 'bg-[#C8FF00] text-black shadow-[0_0_20px_rgba(200,255,0,0.3)]' : 'text-zinc-500 hover:text-white'}`}>Clothing Swap</button>
+        <button onClick={() => setLabMode('retouch')} className={`flex-1 py-1 text-[9px] font-black uppercase tracking-widest transition-all rounded-lg ${labMode === 'retouch' ? 'bg-[#C8FF00] text-black shadow-[0_0_20px_rgba(200,255,0,0.3)]' : 'text-zinc-500 hover:text-white'}`}>Quick Edit</button>
       </div>
 
-      <div className={`p-4 border rounded-none transition-all shrink-0 ${isHotspotSet ? 'border-accent bg-accent/5' : 'border-white/5 bg-zinc-950'}`}>
-        <p className="text-[10px] font-black uppercase tracking-widest mb-1">Set Neural Anchor</p>
-        <p className="text-xs text-zinc-400">{isHotspotSet ? "Location Locked." : "Click on the subject to set the AI focus point."}</p>
-      </div>
-
-      <div className={`flex flex-col gap-6 transition-opacity ${!isHotspotSet ? 'opacity-30 pointer-events-none' : ''}`}>
+      <div className="flex flex-col gap-6">
         
         {labMode === 'fitting' ? (
           <>
@@ -191,7 +191,16 @@ const ApparelPanel: React.FC<ApparelPanelProps> = ({ onApply, onRetouch, isHotsp
           </>
         ) : (
           <div className="space-y-2">
-            <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em]">Retouch Command</label>
+            <div className="flex justify-between items-center">
+              <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em]">Retouch Command</label>
+              <button 
+                onClick={handleEnhancePrompt} 
+                disabled={!prompt.trim() || isEnhancing} 
+                className="text-[9px] font-black text-accent uppercase flex items-center gap-1 hover:text-white transition-colors disabled:opacity-50"
+              >
+                {isEnhancing ? 'Enhancing...' : 'AI Enhance ✨'}
+              </button>
+            </div>
             <textarea
                value={prompt}
                onChange={(e) => setPrompt(e.target.value)}
@@ -202,25 +211,34 @@ const ApparelPanel: React.FC<ApparelPanelProps> = ({ onApply, onRetouch, isHotsp
         )}
 
         {labMode === 'fitting' && (
-          <div className="space-y-1">
-            <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.3em]">Neural Refinement</label>
-            <input
-              type="text"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="e.g. Extreme weather weathering, cinematic rim light"
-              className="w-full bg-[#111] border border-white/10 rounded-none p-3 focus:border-accent outline-none text-xs font-bold uppercase"
-            />
-          </div>
+          <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <label className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.4em]">Describe changes</label>
+          <button 
+            onClick={handleEnhancePrompt} 
+            disabled={!prompt.trim() || isEnhancing || isLoading} 
+            className="text-[9px] font-black text-accent uppercase flex items-center gap-1 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {isEnhancing ? 'Improving...' : 'AI Enhance ✨'}
+          </button>
+        </div>
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder={labMode === 'fitting' ? "e.g. 'Make the jacket look slightly more oversized and vintage'" : "e.g. 'Change the hair color to platinum blonde'"}
+          className="w-full bg-black border border-white/10 text-[11px] font-black uppercase tracking-widest text-white p-4 h-24 resize-none focus:border-accent outline-none transition disabled:opacity-50"
+          disabled={isLoading}
+        />
+      </div>
         )}
 
-        <button
-          onClick={handleGenerate}
-          disabled={isLoading || (labMode === 'fitting' ? !hasSelection : !prompt.trim())}
-          className="w-full py-5 bg-accent text-black font-black uppercase tracking-widest rounded-none transition-all hover:bg-white active:scale-[0.98] disabled:opacity-30 mb-12 shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
-        >
-          {isLoading ? 'Neural Calibration...' : labMode === 'fitting' ? 'Initiate Ensemble' : 'Execute Injection'}
-        </button>
+        <button 
+        onClick={handleGenerate}
+        disabled={isLoading || (labMode === 'fitting' && !hasSelection) || (labMode === 'retouch' && !prompt.trim())}
+        className="w-full bg-[#C8FF00] text-black font-black py-4 uppercase tracking-[0.2em] text-[10px] hover:bg-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+      >
+        {isLoading ? 'Creating...' : (labMode === 'fitting' ? 'Swap Clothing' : 'Apply Edit')}
+      </button>
       </div>
     </div>
   );

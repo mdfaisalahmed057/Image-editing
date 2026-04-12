@@ -63,22 +63,22 @@ const handleApiResponse = (response: GenerateContentResponse, context: string): 
  */
 export const generateNewImage = async (userPrompt: string, originalImage?: File): Promise<string> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
-    
+
     if (originalImage) {
         const imagePart = await fileToPart(originalImage);
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash-image',
-            contents: { 
+            model: 'gemini-3-pro-image-preview',
+            contents: {
                 parts: [
-                    imagePart, 
+                    imagePart,
                     { text: `Reimagine this scene globally based on this instruction: ${userPrompt}. Maintain the core subject and layout, but transform the environment, lighting, and mood creatively. Style: Cinema 4D, ultra-detailed, 8k resolution.` }
-                ] 
+                ]
             }
         });
         return handleApiResponse(response, 'reimagine');
     } else {
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash-image',
+            model: 'gemini-3-pro-image-preview',
             contents: { parts: [{ text: `Generate a high-quality, professional, artistic image based on this description: ${userPrompt}. Style: Cinema 4D, ultra-detailed, 8k resolution.` }] },
             config: { imageConfig: { aspectRatio: '1:1' } }
         });
@@ -93,12 +93,12 @@ export const extractSubject = async (originalImage: File): Promise<string> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
-        contents: { 
+        model: 'gemini-3-pro-image-preview',
+        contents: {
             parts: [
-                imagePart, 
+                imagePart,
                 { text: "CRITICAL TASK: Extract ONLY the main foreground subject (person/object) from this image. Place the isolated subject on a PURE solid black (#000000) background. Do not alter the subject's details, proportions, or colors. The output must be the subject only." }
-            ] 
+            ]
         },
     });
     return handleApiResponse(response, 'segmentation');
@@ -115,7 +115,7 @@ export const generateEditedImage = async (
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-3-pro-image-preview',
         contents: { parts: [imagePart, { text: `Perform a localized edit at pixel (x:${hotspot.x}, y:${hotspot.y}). Instruction: ${userPrompt}. Keep the rest of the image exactly the same.` }] },
     });
     return handleApiResponse(response, 'edit');
@@ -133,11 +133,11 @@ export const generateApparelEdit = async (
 ): Promise<string> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const basePart = await fileToPart(originalImage);
-    
+
     const garmentParts = await Promise.all(
         garments.map(g => typeof g === 'string' ? urlToPart(g) : fileToPart(g))
     );
-    
+
     const categoryLabels = categories.map((cat, i) => `${cat} (Image ${i + 2})`).join(', ');
     const instruction = `The first image is a person. The subsequent ${garments.length} images are pieces of apparel to be fitted: ${categoryLabels}. 
     Task: Replace the person's existing clothes at location (x:${hotspot.x}, y:${hotspot.y}) with ALL the items shown in the subsequent images simultaneously. 
@@ -145,13 +145,13 @@ export const generateApparelEdit = async (
     Additional context: ${prompt}. Match lighting and shadows perfectly.`;
 
     const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
-        contents: { 
+        model: 'gemini-3-pro-image-preview',
+        contents: {
             parts: [
-                basePart, 
+                basePart,
                 ...garmentParts,
                 { text: instruction }
-            ] 
+            ]
         },
     });
     return handleApiResponse(response, 'apparel');
@@ -164,7 +164,7 @@ export const generateFilteredImage = async (originalImage: File, filterPrompt: s
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-3-pro-image-preview',
         contents: { parts: [imagePart, { text: `Apply style: ${filterPrompt}. No composition changes.` }] },
     });
     return handleApiResponse(response, 'filter');
@@ -177,8 +177,46 @@ export const generateAdjustedImage = async (originalImage: File, adjustmentPromp
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const imagePart = await fileToPart(originalImage);
     const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-3-pro-image-preview',
         contents: { parts: [imagePart, { text: `Adjustment: ${adjustmentPrompt}. Realistic results only.` }] },
     });
     return handleApiResponse(response, 'adjustment');
+};
+
+/**
+ * Enhance user prompts using Groq LLaMA
+ */
+export const enhancePromptWithGroq = async (prompt: string): Promise<string> => {
+  const apiKey = import.meta.env.VITE_GROQ_API_KEY;
+  if (!apiKey) throw new Error("VITE_GROQ_API_KEY is not set.");
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: "llama-3.3-70b-versatile",
+      messages: [
+        {
+          role: "system",
+          content: "You are an expert prompt engineer. Turn the user's short image editing prompt into a highly detailed, descriptive, and vivid prompt for an AI image generator. Output ONLY the detailed prompt, with no conversational fluff."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ],
+      temperature: 0.7,
+      max_tokens: 1024
+    }),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`Groq API error: ${response.status} ${err}`);
+  }
+
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || "";
 };

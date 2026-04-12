@@ -25,3 +25,29 @@ export interface UserInteraction {
   timestamp: number;
   metadata?: any;
 }
+
+export interface TextLayer {
+  id: string;
+  text: string;
+  fontFamily: string;
+  color: string;
+  size: string;
+  scaleX: number;
+  scaleY: number;
+  weight: string;
+  isStroke: boolean;
+  opacity: number;
+  x: number;
+  y: number;
+  align: 'left' | 'center' | 'right';
+  behind: boolean;
+  letterSpacing: string;
+  lineHeight: string;
+  rotation: number;
+  shadowColor: string;
+  shadowBlur: number;
+  shadowOffsetX: number;
+  shadowOffsetY: number;
+  strokeColor: string;
+  strokeWidth: number;
+}
