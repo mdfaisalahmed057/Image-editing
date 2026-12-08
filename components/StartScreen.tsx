@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { isFirebaseConfigured } from '../config/firebase/app';
 import type { ImageMetadata } from '../types/index';
 
 if (typeof window !== 'undefined') {
@@ -67,7 +68,9 @@ const MiniSlider: React.FC<{ before: string, after: string, label: string, subla
 const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = [], onSelectAsset, isLoadingAssets = false }) => {
   const [sliderPos, setSliderPos] = useState(50);
   const [hoveredCard, setHoveredCard] = useState<number | null>(null);
+  const [isVideoMuted, setIsVideoMuted] = useState(true);
   const isDragging = useRef(false);
+  const promoVideoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const socialCardsRef = useRef<HTMLDivElement>(null);
   const pricingRef = useRef<HTMLDivElement>(null);
@@ -81,7 +84,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
   const { isAuthenticated } = useAuth();
 
   const handleUploadClick = () => {
-    if (isAuthenticated) {
+    if (isAuthenticated || !isFirebaseConfigured) {
       fileInputRef.current?.click();
     } else {
       navigate('/auth');
@@ -89,7 +92,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
   };
 
   const handleCameraClick = () => {
-    if (isAuthenticated) {
+    if (isAuthenticated || !isFirebaseConfigured) {
       cameraInputRef.current?.click();
     } else {
       navigate('/auth');
@@ -411,13 +414,30 @@ const StartScreen: React.FC<StartScreenProps> = ({ onFileSelect, recentAssets = 
             </p>
           </div>
 
-          <div className="workflow-video relative w-full aspect-video md:aspect-[21/9] bg-zinc-900 rounded-3xl md:rounded-[5rem] overflow-hidden shadow-[0_0_150px_rgba(0,0,0,0.7)] border border-white/5 group">
+          <div className="workflow-video relative w-full max-w-5xl aspect-video bg-[#050608] rounded-3xl md:rounded-[3rem] overflow-hidden shadow-[0_0_120px_rgba(124,255,78,0.12)] border border-accent/20 group transition-transform duration-700 hover:scale-[1.01]">
             <video 
-              autoPlay muted loop playsInline 
-              className="w-full h-full object-cover grayscale brightness-75 hover:grayscale-0 hover:brightness-100 transition-all duration-1000"
+              ref={promoVideoRef}
+              autoPlay muted={isVideoMuted} loop playsInline 
+              className="w-full h-full object-cover"
             >
-              <source src="../assets/website_video.mp4" type="video/mp4" />
+              <source src="/assets/drip_promo.mp4" type="video/mp4" />
             </video>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+            <div className="absolute top-4 left-4 md:top-6 md:left-6 px-3 py-1.5 bg-black/70 backdrop-blur-md rounded-full border border-accent/30 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              <span className="text-[9px] font-black uppercase tracking-[0.25em] text-accent">DRIP Promo • Beat-Synced</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isVideoMuted;
+                setIsVideoMuted(next);
+                if (promoVideoRef.current) promoVideoRef.current.muted = next;
+              }}
+              className="absolute bottom-4 right-4 md:bottom-6 md:right-6 px-4 py-2 bg-black/75 hover:bg-accent hover:text-black text-white backdrop-blur-md rounded-full border border-white/15 text-[10px] font-black uppercase tracking-[0.2em] transition-all cursor-pointer"
+            >
+              {isVideoMuted ? 'Unmute Beat' : 'Mute'}
+            </button>
           </div>
         </div>
       </section>

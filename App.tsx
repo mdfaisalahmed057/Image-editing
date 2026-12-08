@@ -80,6 +80,7 @@ const EditorPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingMessage, setLoadingMessage] = useState<string>('Processing...');
+  const [isolateProgress, setIsolateProgress] = useState<number>(0); // 0-100
   const [editHotspot, setEditHotspot] = useState<{ x: number, y: number } | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('laboratory');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -242,7 +243,8 @@ const EditorPage: React.FC = () => {
 
   const handleErrorDetection = useCallback((err: any) => {
     const msg = err?.message || "";
-    if (msg.includes('429') || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('many requests')) {
+    const lower = msg.toLowerCase();
+    if (msg.includes('429') || lower.includes('quota') || lower.includes('many requests') || lower.includes('api key') || lower.includes('not configured')) {
       setShowApiError(true);
     } else {
       showToast(err.message || "Request failed", 'error');
@@ -459,16 +461,47 @@ const EditorPage: React.FC = () => {
   const handleExtractSubject = async () => {
     if (!currentImage) return;
     setIsLoading(true);
-    setLoadingMessage('Removing background...');
+    setIsolateProgress(0);
+    setLoadingMessage('Isolating subject...');
     try {
-      const imgToProcess = currentImage instanceof File ? currentImage : await fetch(currentImage).then(r => r.blob()).then(b => new File([b], "base.png"));
-      const blob = await removeBackground(imgToProcess);
+      // --- Resolve the image to a Blob without a cross-origin fetch ---
+      // If it is already a File (fresh upload) use it directly.
+      // If it is a URL (resumed from Firebase archive) draw it via the already-
+      // rendered imgRef onto a canvas so we never trigger a CORS fetch.
+      let imgToProcess: Blob;
+      if (currentImage instanceof File) {
+        imgToProcess = currentImage;
+      } else if (imgRef.current && imgRef.current.naturalWidth > 0) {
+        const offscreen = document.createElement('canvas');
+        offscreen.width  = imgRef.current.naturalWidth;
+        offscreen.height = imgRef.current.naturalHeight;
+        const ctx2d = offscreen.getContext('2d');
+        if (!ctx2d) throw new Error('Could not get 2D canvas context.');
+        ctx2d.drawImage(imgRef.current, 0, 0);
+        imgToProcess = await new Promise<Blob>((resolve, reject) =>
+          offscreen.toBlob(b => b ? resolve(b) : reject(new Error('Canvas toBlob failed')), 'image/png')
+        );
+      } else {
+        // Last-resort: direct URL pass-through (works if storage CORS is open)
+        imgToProcess = await fetch(currentImage, { mode: 'cors' }).then(r => r.blob());
+      }
+      const blob = await removeBackground(imgToProcess, {
+        progress: (key: string, current: number, total: number) => {
+          if (total > 0) {
+            const pct = Math.round((current / total) * 100);
+            setIsolateProgress(pct);
+            setLoadingMessage(`Isolating subject... ${pct}%`);
+          }
+        }
+      });
       setSubjectCutoutUrl(URL.createObjectURL(blob));
       setTextBehind(true);
+      setIsolateProgress(100);
     } catch (err: any) {
       handleErrorDetection(err);
     } finally {
       setIsLoading(false);
+      setIsolateProgress(0);
     }
   };
 
@@ -688,17 +721,34 @@ const EditorPage: React.FC = () => {
         </aside>
 
         <main onMouseDown={(e) => { if (activeTab !== 'text') setIsDraggingCanvas(true); dragStartPos.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y }; }} className="flex-1 relative flex flex-col items-center justify-center overflow-hidden bg-[#050608]">
-          {isLoading && <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm"><MagicLoader message={loadingMessage} /></div>}
+          {isLoading && (
+            <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm gap-6">
+              <MagicLoader message={loadingMessage} />
+              {isolateProgress > 0 && (
+                <div className="w-64 space-y-2">
+                  <div className="w-full bg-zinc-800 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className="h-full bg-accent rounded-full transition-all duration-300 ease-out"
+                      style={{ width: `${isolateProgress}%` }}
+                    />
+                  </div>
+                  <p className="text-center text-[9px] font-black uppercase tracking-widest text-zinc-500">
+                    Neural model processing — {isolateProgress}%
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
           <div className="relative w-full h-full flex items-center justify-center p-4 transition-transform duration-300" style={{ transform: `translate(${panOffset.x}px, ${panOffset.y}px)` }}>
             {activeTab === 'crop' ? (
               <ReactCrop crop={crop} onChange={c => setCrop(c)} onComplete={c => setCompletedCrop(c)} aspect={aspect} className="shadow-2xl border border-white/10">
-                <img ref={imgRef} src={currentImageUrl!} alt="Editor" className="max-w-full max-h-[60vh] md:max-h-[80vh] object-contain relative z-10 opacity-0 transition-opacity duration-300" onLoad={(e) => { e.currentTarget.classList.remove('opacity-0'); e.currentTarget.previousElementSibling?.classList.add('hidden'); }} />
+                <img ref={imgRef} src={currentImageUrl!} alt="Editor" crossOrigin="anonymous" className="max-w-full max-h-[60vh] md:max-h-[80vh] object-contain relative z-10 opacity-0 transition-opacity duration-300" onLoad={(e) => { e.currentTarget.classList.remove('opacity-0'); e.currentTarget.previousElementSibling?.classList.add('hidden'); }} />
               </ReactCrop>
             ) : (
               <div ref={canvasRef} className="relative shadow-2xl border border-white/5 overflow-hidden flex items-center justify-center rounded-[2rem]" style={{ isolation: 'isolate' }}>
                 {/* SKELETON LOADER */}
                 <div className="absolute inset-0 bg-zinc-800 animate-pulse z-0 rounded-[2rem]"></div>
-                <img ref={imgRef} src={currentImageUrl!} alt="Base" onLoad={(e) => {
+                <img ref={imgRef} src={currentImageUrl!} alt="Base" crossOrigin="anonymous" onLoad={(e) => {
                   e.currentTarget.classList.remove('opacity-0');
                   e.currentTarget.previousElementSibling?.classList.add('hidden');
                 }} onClick={(e) => {
@@ -714,8 +764,8 @@ const EditorPage: React.FC = () => {
                       fontSize: layer.size,
                       fontWeight: layer.weight,
                       fontFamily: layer.fontFamily,
-                      letterSpacing: `${layer.letterSpacing}em`,
-                      lineHeight: layer.lineHeight,
+                      letterSpacing: `${parseFloat(String(layer.letterSpacing))}em`,
+                      lineHeight: String(layer.lineHeight),
                       opacity: layer.opacity,
                       position: 'absolute',
                       left: `${layer.x}%`,
@@ -741,8 +791,8 @@ const EditorPage: React.FC = () => {
                       fontSize: layer.size,
                       fontWeight: layer.weight,
                       fontFamily: layer.fontFamily,
-                      letterSpacing: `${layer.letterSpacing}em`,
-                      lineHeight: layer.lineHeight,
+                      letterSpacing: `${parseFloat(String(layer.letterSpacing))}em`,
+                      lineHeight: String(layer.lineHeight),
                       opacity: layer.opacity,
                       position: 'absolute',
                       left: `${layer.x}%`,

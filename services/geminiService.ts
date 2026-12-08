@@ -7,7 +7,11 @@ import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 
 const getApiKey = () => {
     const customKey = localStorage.getItem('user_gemini_api_key');
-    return customKey || import.meta.env.VITE_API_KEY;
+    const key = customKey || import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_API_KEY;
+    if (!key) {
+        throw new Error('Gemini API key not configured. Please enter your API key.');
+    }
+    return key;
 };
 
 /**
@@ -55,7 +59,8 @@ const handleApiResponse = (response: GenerateContentResponse, context: string): 
         return `data:${imagePart.inlineData.mimeType};base64,${imagePart.inlineData.data}`;
     }
     // Correct usage of response.text as a property
-    throw new Error(response.text || `Failed to generate image for ${context}.`);
+    const textContent = typeof response.text === 'function' ? response.text() : response.text;
+    throw new Error((typeof textContent === 'string' && textContent) ? textContent : `Failed to generate image for ${context}.`);
 };
 
 /**

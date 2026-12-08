@@ -5,6 +5,9 @@ import { CLOUDINARY_CONFIG } from "../cloudinaryService";
  * Replaces the previous Firebase Storage implementation.
  */
 export const uploadImage = async (file: File | Blob, path: string): Promise<string> => {
+  if (!CLOUDINARY_CONFIG.cloudName || !CLOUDINARY_CONFIG.upload_preset) {
+    throw new Error('Cloudinary is not configured. Add VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET to .env.');
+  }
   const formData = new FormData();
   formData.append('file', file);
   formData.append('upload_preset', CLOUDINARY_CONFIG.upload_preset);

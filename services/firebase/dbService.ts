@@ -7,6 +7,7 @@ import type { ImageMetadata, UserInteraction } from "../../types/index";
  * Save generated or uploaded image metadata to Firestore
  */
 export const saveImageMetadata = async (metadata: Omit<ImageMetadata, 'id'>) => {
+  if (!db) return null;
   return await addDoc(collection(db, COLLECTIONS.IMAGES), {
     ...metadata,
     timestamp: Date.now()
@@ -17,6 +18,7 @@ export const saveImageMetadata = async (metadata: Omit<ImageMetadata, 'id'>) => 
  * Log user interactions for analytics
  */
 export const logInteraction = async (interaction: Omit<UserInteraction, 'id'>) => {
+  if (!db) return null;
   return await addDoc(collection(db, COLLECTIONS.INTERACTIONS), {
     ...interaction,
     timestamp: Date.now()
@@ -27,6 +29,7 @@ export const logInteraction = async (interaction: Omit<UserInteraction, 'id'>) =
  * Fetch all images belonging to a specific user
  */
 export const getUserImages = async (userId: string) => {
+  if (!db) return [];
   const q = query(
     collection(db, COLLECTIONS.IMAGES),
     where("userId", "==", userId)

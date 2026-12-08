@@ -13,6 +13,12 @@ export const useAuth = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!auth) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       // Check if we have a valid session cookie for this user
       // If Firebase says logged in but cookie is gone (expired after 1 week), force logout

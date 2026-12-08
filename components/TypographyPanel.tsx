@@ -164,9 +164,9 @@ const TypographyPanel: React.FC<TypographyPanelProps> = ({
   const behind = activeLayer.behind;
   const setBehind = (v: boolean) => updateActiveLayer({ behind: v });
   const letterSpacing = activeLayer.letterSpacing;
-  const setLetterSpacing = (v: string) => updateActiveLayer({ letterSpacing: v });
+  const setLetterSpacing = (v: string | number) => updateActiveLayer({ letterSpacing: String(v) });
   const lineHeight = activeLayer.lineHeight;
-  const setLineHeight = (v: string) => updateActiveLayer({ lineHeight: v });
+  const setLineHeight = (v: string | number) => updateActiveLayer({ lineHeight: String(v) });
   const rotation = activeLayer.rotation;
   const setRotation = (v: number) => updateActiveLayer({ rotation: v });
   const shadowColor = activeLayer.shadowColor;

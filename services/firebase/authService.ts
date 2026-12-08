@@ -34,14 +34,22 @@ export const hasValidSessionCookie = () => {
   return document.cookie.split(';').some((item) => item.trim().startsWith('pf_session_active='));
 };
 
+const requireFirebase = () => {
+  if (!auth || !db) {
+    throw new Error("Firebase is not configured. Add your VITE_FIREBASE_* variables to .env (see .env.example).");
+  }
+  return { auth, db };
+};
+
 /**
  * Handle user registration and profile creation
  */
 export const signup = async (email: string, pass: string, name: string) => {
-  const res = await createUserWithEmailAndPassword(auth, email, pass);
+  const { auth: fbAuth, db: fbDb } = requireFirebase();
+  const res = await createUserWithEmailAndPassword(fbAuth, email, pass);
   await updateProfile(res.user, { displayName: name });
   
-  await setDoc(doc(db, COLLECTIONS.USERS, res.user.uid), {
+  await setDoc(doc(fbDb, COLLECTIONS.USERS, res.user.uid), {
     uid: res.user.uid,
     email,
     displayName: name,
@@ -57,8 +65,9 @@ export const signup = async (email: string, pass: string, name: string) => {
  * Handle email/password login
  */
 export const login = async (email: string, pass: string) => {
-  const res = await signInWithEmailAndPassword(auth, email, pass);
-  await setDoc(doc(db, COLLECTIONS.USERS, res.user.uid), {
+  const { auth: fbAuth, db: fbDb } = requireFirebase();
+  const res = await signInWithEmailAndPassword(fbAuth, email, pass);
+  await setDoc(doc(fbDb, COLLECTIONS.USERS, res.user.uid), {
     lastLogin: Date.now()
   }, { merge: true });
   
@@ -70,15 +79,17 @@ export const login = async (email: string, pass: string) => {
  * Passwordless (Magic Link) Logic
  */
 export const sendMagicLink = async (email: string) => {
+  const { auth: fbAuth } = requireFirebase();
   const actionCodeSettings = {
     url: window.location.origin + window.location.pathname + '#/auth', // Return to AuthPage
     handleCodeInApp: true,
   };
-  await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+  await sendSignInLinkToEmail(fbAuth, email, actionCodeSettings);
   window.localStorage.setItem('emailForSignIn', email);
 };
 
 export const completeMagicLinkSignIn = async () => {
+  if (!auth) return null;
   if (isSignInWithEmailLink(auth, window.location.href)) {
     let email = window.localStorage.getItem('emailForSignIn');
     if (!email) {
@@ -98,11 +109,12 @@ export const completeMagicLinkSignIn = async () => {
  * Handle Google Sign-in
  */
 export const loginWithGoogle = async () => {
-  const res = await signInWithPopup(auth, googleProvider);
-  const userDoc = await getDoc(doc(db, COLLECTIONS.USERS, res.user.uid));
+  const { auth: fbAuth, db: fbDb } = requireFirebase();
+  const res = await signInWithPopup(fbAuth, googleProvider);
+  const userDoc = await getDoc(doc(fbDb, COLLECTIONS.USERS, res.user.uid));
   
   if (!userDoc.exists()) {
-    await setDoc(doc(db, COLLECTIONS.USERS, res.user.uid), {
+    await setDoc(doc(fbDb, COLLECTIONS.USERS, res.user.uid), {
       uid: res.user.uid,
       email: res.user.email,
       displayName: res.user.displayName,
@@ -116,9 +128,14 @@ export const loginWithGoogle = async () => {
   return res.user;
 };
 
-export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
+export const resetPassword = (email: string) => {
+  const { auth: fbAuth } = requireFirebase();
+  return sendPasswordResetEmail(fbAuth, email);
+};
 
 export const logout = async () => {
-  await signOut(auth);
+  if (auth) {
+    await signOut(auth);
+  }
   clearSessionCookies();
 };
