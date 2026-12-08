@@ -14,7 +14,7 @@ DRIP is an open-source, browser-based AI photo editing studio built with React, 
 
 ## Demo & Before / After Showcase
 
-https://github.com/mdfaisalahmed057/Image-editing/raw/main/public/assets/drip_promo.mp4
+![DRIP Demo](public/assets/drip_promo.gif)
 
 | Before | After |
 |---|---|
